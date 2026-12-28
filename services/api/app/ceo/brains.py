@@ -407,6 +407,22 @@ class BrainCoordinator:
             reply="",
         )
 
+        # --- Emergency stop command activates the kill switch immediately
+        if intent.name == "emergency_stop":
+            self.state["emergency_stop"] = True
+            result.reply = (
+                "Emergency stop activated. All autonomous task execution, worker runs, "
+                "and external actions are now halted until you explicitly resume."
+            )
+            if language.is_tamil:
+                result.reply = (
+                    "அவசர நிறுத்தம் (Emergency Stop) செயல்படுத்தப்பட்டது. நீங்கள் மீண்டும் "
+                    "அனுமதிக்கும் வரை அனைத்து தன்னியக்க பணிகளும் நிறுத்தப்பட்டுள்ளன."
+                )
+            trace.append("C: emergency stop activated")
+            result.brain_trace = trace
+            return result
+
         # --- Memory writes are handled by the caller via result.memory_writes
         if intent.name == "memory_update" and intent.memory_key:
             result.memory_writes.append(

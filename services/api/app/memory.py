@@ -1,6 +1,5 @@
 import json
 import sqlite3
-from pathlib import Path
 from typing import Any, Dict, List
 
 
@@ -48,6 +47,20 @@ class ExecutiveMemory:
             ).fetchone()
         return json.loads(row[0]) if row else None
 
+    def delete(self, category: str, key: str) -> bool:
+        with sqlite3.connect(self.db_path) as conn:
+            cur = conn.execute(
+                "SELECT 1 FROM memories WHERE category = ? AND key = ?",
+                (category, key),
+            ).fetchone()
+            if not cur:
+                return False
+            conn.execute(
+                "DELETE FROM memories WHERE category = ? AND key = ?",
+                (category, key),
+            )
+            return True
+
     def list_category(self, category: str) -> List[Dict[str, Any]]:
         with sqlite3.connect(self.db_path) as conn:
             rows = conn.execute(
@@ -55,3 +68,8 @@ class ExecutiveMemory:
                 (category,),
             ).fetchall()
         return [{"key": r[0], "value": json.loads(r[1]), "updated_at": r[2]} for r in rows]
+
+    def list_all_categories(self) -> List[str]:
+        with sqlite3.connect(self.db_path) as conn:
+            rows = conn.execute("SELECT DISTINCT category FROM memories ORDER BY category").fetchall()
+        return [r[0] for r in rows]

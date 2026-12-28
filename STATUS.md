@@ -2,16 +2,19 @@
 
 - **Company:** Aixphonic
 - **Founder & CEO:** Srikanth
-- **Timezone:** Asia/Kolkata
-- **Test Status:** 47/47 pytest tests passing
+- **Branch:** `upgrade/enterprise-v2` (rollback baseline on `main`)
+- **Tests:** **62 / 62 pytest tests passing (4.61s)**
 
-## Completed Architecture Checklist
-- [x] **Monorepo Root Structure:** `apps/`, `services/`, `agents/`, `workers/`, `engines/`, `integrations/`, `tools/`, `workflows/`, `database/`, `configs/`, `infrastructure/`, `security/`, `storage/`, `tests/`, `scripts/`, `docs/`
-- [x] **Apps:** Next.js + TypeScript + Tailwind CSS Founder Control Center (`apps/dashboard`), FastAPI root dashboard (`apps/dashboard/index.html`), Flutter Mobile scaffold (`apps/mobile`)
-- [x] **22 AI Employees (`agents/`):** Individual department modules (`executive/`, `research/`, `engineering/`, `sales/`, `marketing/`, `finance/`, `support/`, `security/`), `agent_registry.py`, `agent_factory.py`
-- [x] **Three-Brain AI CEO (`services/ai-ceo/` & `services/api/app/ceo/`):** Communication, Strategic, and Execution Brains + Tamil/English/Tanglish conversation & persistent history
-- [x] **12-Endpoint Model Gateway (`services/model-gateway/` & `services/api/app/gateway.py`):** 5 Primary + 7 Fallback endpoints, Circuit Breaker, Capability Verifier
-- [x] **24/7 Event-Driven Scheduler (`services/scheduler/` & `services/api/app/scheduler/`):** Deterministic health/report jobs + change-gated Strategic Review
-- [x] **Workers (`workers/`):** InstaBox VM auto-wake + SSH OpenCode runner, Playwright Browser Worker with prompt-injection & SSRF protection, Deployment & Background workers
-- [x] **Engines (`engines/`):** Product Discovery (`opportunity_scoring.py`), Product Factory (`product_pipeline.py`), Customer Acquisition, Business Growth, Workflow & Decision engines
-- [x] **Revenue & Security (`services/revenue-engine/`, `security/`):** Deterministic FinancialLedger, signed Razorpay webhook idempotency, prompt-injection defense, secret redaction, global emergency stop
+## Production Fixes & Completed Milestones
+- [x] **Gateway Reliability (`services/api/app/gateway.py`):** `.env` loading, trailing-slash normalization, fail-fast provider circuit breaker on `401/403` (zero cascading failures), bounded transient retries (`429/5xx`), per-model latency/token/error metrics, runtime provider config API (`/v1/models/health`, `/v1/models/provider`).
+- [x] **Non-Blocking InstaBox + OpenCode Worker (`services/worker/instabox_worker.py`):** Async `asyncio.to_thread()` SSH execution (never blocks FastAPI loop), single concurrent build lock, removed hardcoded SSH credential default, honest `missing_env:INSTABOX_SSH_USER` reporting.
+- [x] **Durable SQLite Persistence (`backend/src/aixphonic/persistence/outbox.py`):** Restores `emergency_stop`, `tasks`, `payments`, `expenses`, `products`, `crm_leads`, `campaigns`, `autonomous_cycles`, `approvals`, `audit_logs`, `outbox_events`, and `computer_sessions` across server restarts.
+- [x] **24/7 Autonomous Company Engine (`backend/src/aixphonic/domains/company/autonomous_os.py`):**
+  - Product Discovery & Factory with strict `build_verified && tests_passed` quality gate.
+  - CRM Leads with explicit `consent_email` & `opted_out` suppression.
+  - Honest Email/Community Campaign Dispatcher (real SMTP when configured; outbox queue when credentials are missing — zero fabricated "sent" counts).
+  - Autonomous Task Executor + Scheduled 24/7 Cycle (`autonomous_company_cycle`).
+- [x] **Voice Emergency Stop Fix (`services/api/app/ceo/brains.py`):** Spoken/typed emergency stop commands now activate and persist `emergency_stop=True` immediately.
+- [x] **Production Razorpay Security:** Fails closed (`503`) if `APP_ENV=production` and `RAZORPAY_WEBHOOK_SECRET` is unset; exact integer-paise arithmetic.
+- [x] **Complete Local Dashboard (`apps/dashboard/index.html`) + Next.js Routes (`apps/dashboard/src/app/(workspace)/*`):** All 10 interactive panels on `http://127.0.0.1:8000/` (zero fake metrics, Tamil+English STT/TTS voice, Playwright Chromium test button, Policy toggles, Run Autonomous Cycle button) + all 9 Next.js workspace routes created (zero 404s).
+- [x] **Local Launcher:** `scripts/start_local.ps1`

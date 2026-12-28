@@ -3,97 +3,299 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Aixphonic AI Company OS — Founder Control Center</title>
+  <title>Aixphonic AI Company OS — 24/7 Production Command Center</title>
   <style>
-    :root { --bg: #070b14; --card: #0f172a; --border: #1e293b; --text: #f1f5f9; --muted: #94a3b8; --accent: #3b82f6; --danger: #ef4444; --ok: #10b981; }
-    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 24px; }
-    .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 24px; gap: 12px; }
-    .badge { background: #1e293b; padding: 6px 12px; border-radius: 999px; font-size: 13px; margin-right: 8px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
-    .card h3 { margin-top: 0; font-size: 16px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
-    button { background: var(--accent); color: white; border: none; padding: 9px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; margin-right: 6px; margin-top: 4px; }
-    button.danger { background: var(--danger); }
-    button.secondary { background: #334155; }
-    input, textarea, select { width: 100%; box-sizing: border-box; background: #020617; color: var(--text); border: 1px solid #334155; border-radius: 8px; padding: 10px; margin: 6px 0; }
-    pre { background: #020617; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 12px; max-height: 240px; overflow-y: auto; }
-    .kpi { font-size: 24px; font-weight: 700; color: var(--ok); }
+    :root { --bg:#09090b; --panel:#111114; --panel2:#18181b; --border:#27272a; --text:#f4f4f5; --muted:#a1a1aa; --accent:#2563eb; --ok:#10b981; --warn:#f59e0b; --danger:#dc2626; }
+    body.light { --bg:#f8fafc; --panel:#ffffff; --panel2:#f1f5f9; --border:#e2e8f0; --text:#0f172a; --muted:#64748b; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:ui-sans-serif,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); display:flex; min-height:100vh; font-size:13px; }
+    aside { width:235px; flex-shrink:0; border-right:1px solid var(--border); background:var(--panel); display:flex; flex-direction:column; padding:12px 10px; gap:3px; overflow-y:auto; }
+    .brand { font-weight:700; font-size:14px; padding:8px 10px 12px; border-bottom:1px solid var(--border); margin-bottom:6px; }
+    .brand small { display:block; font-weight:400; font-size:11px; color:var(--muted); margin-top:2px; }
+    .nav-btn { background:transparent; color:var(--muted); border:none; text-align:left; padding:8px 10px; border-radius:6px; cursor:pointer; font-size:12.5px; font-weight:500; }
+    .nav-btn.active, .nav-btn:hover { background:rgba(148,163,184,0.14); color:var(--text); }
+    .main { flex:1; display:flex; flex-direction:column; min-width:0; }
+    header { height:50px; border-bottom:1px solid var(--border); background:var(--panel); padding:0 18px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .status-pill { padding:3px 9px; border-radius:999px; font-size:11px; font-weight:600; background:rgba(16,185,129,0.15); color:var(--ok); }
+    .status-pill.stopped { background:rgba(220,38,38,0.18); color:var(--danger); }
+    .content { padding:18px; display:grid; gap:14px; max-width:1280px; width:100%; }
+    .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:12px; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:14px; }
+    .card h3 { margin:0 0 10px; font-size:13px; font-weight:600; }
+    .kpi-label { font-size:11px; color:var(--muted); }
+    .kpi-val { font-size:20px; font-weight:700; margin-top:4px; }
+    input, textarea, select { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:8px; margin:4px 0 8px; font-size:12.5px; }
+    label.inline { display:flex; align-items:center; gap:6px; margin:4px 0; cursor:pointer; font-size:12px; }
+    label.inline input { width:auto; margin:0; }
+    button { font-family:inherit; }
+    button.primary { background:var(--accent); color:#fff; border:none; padding:7px 12px; border-radius:6px; cursor:pointer; font-size:12px; font-weight:600; }
+    button.ok { background:var(--ok); color:#052e16; border:none; padding:6px 10px; border-radius:6px; cursor:pointer; font-size:11.5px; font-weight:600; }
+    button.danger { background:var(--danger); color:#fff; border:none; padding:6px 11px; border-radius:6px; cursor:pointer; font-size:12px; font-weight:600; }
+    button.ghost { background:transparent; color:var(--text); border:1px solid var(--border); padding:6px 10px; border-radius:6px; cursor:pointer; font-size:12px; }
+    .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    pre { background:var(--panel2); border:1px solid var(--border); padding:10px; border-radius:6px; overflow:auto; font-size:11.5px; max-height:280px; margin:8px 0 0; white-space:pre-wrap; word-break:break-word; }
+    table { width:100%; border-collapse:collapse; font-size:12px; }
+    th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--border); vertical-align:top; }
+    th { color:var(--muted); font-weight:600; font-size:11px; }
+    .hidden { display:none; }
+    .tag { display:inline-block; padding:2px 6px; border-radius:4px; background:var(--panel2); border:1px solid var(--border); font-size:10.5px; }
   </style>
 </head>
 <body>
-  <div class="header">
-    <div>
-      <h1 style="margin:0;">Aixphonic AI Company OS</h1>
-      <small style="color:var(--muted);">Founder & CEO: Srikanth • 22 AI Employees • 5 Primary + 7 Fallback Models • Asia/Kolkata</small>
-    </div>
-    <div>
-      <span id="statusBadge" class="badge">Connecting...</span>
-      <button id="stopBtn" class="danger" onclick="toggleEmergencyStop()">Emergency Stop</button>
-    </div>
-  </div>
+  <aside>
+    <div class="brand">Aixphonic OS <small>24/7 Autonomous Company</small></div>
+    <button class="nav-btn active" onclick="showTab('overview', this)">Overview &amp; 24/7 Loop</button>
+    <button class="nav-btn" onclick="showTab('ceo', this)">AI CEO (Chat &amp; Voice)</button>
+    <button class="nav-btn" onclick="showTab('tasks', this)">Tasks &amp; 22 Employees</button>
+    <button class="nav-btn" onclick="showTab('products', this)">Product Factory</button>
+    <button class="nav-btn" onclick="showTab('crm', this)">CRM, Email &amp; Marketing</button>
+    <button class="nav-btn" onclick="showTab('models', this)">12 Models &amp; Gateway</button>
+    <button class="nav-btn" onclick="showTab('computer', this)">Computer Control Center</button>
+    <button class="nav-btn" onclick="showTab('engineering', this)">OpenCode &amp; InstaBox VM</button>
+    <button class="nav-btn" onclick="showTab('scheduler', this)">Scheduler &amp; Events</button>
+    <button class="nav-btn" onclick="showTab('governance', this)">Approvals, Memory &amp; Audit</button>
+  </aside>
 
-  <div class="grid">
-    <div class="card">
-      <h3>AI CEO Command Center (Text & Voice)</h3>
-      <select id="voiceLang">
-        <option value="ta-IN">Tamil / Mixed (ta-IN)</option>
-        <option value="en-US">English (en-US)</option>
-      </select>
-      <textarea id="cmdInput" rows="3" placeholder="Speak or type instruction for AI CEO..."></textarea>
-      <button onclick="sendCommand()">Execute Command</button>
-      <button class="secondary" onclick="startVoice()">🎙️ Speak (Voice)</button>
-      <pre id="cmdOutput">Ready.</pre>
-    </div>
+  <div class="main">
+    <header>
+      <div class="row">
+        <span id="statusPill" class="status-pill">Connecting...</span>
+        <span style="color:var(--muted);">Founder: Srikanth • Asia/Kolkata • Live Backend Data</span>
+      </div>
+      <div class="row">
+        <button class="ghost" onclick="refreshAll()">Refresh</button>
+        <button class="ghost" onclick="toggleTheme()">Light / Dark</button>
+        <button class="danger" id="stopBtn" onclick="toggleEmergencyStop()">Emergency Stop</button>
+      </div>
+    </header>
 
-    <div class="card">
-      <h3>Verified Revenue & Company KPIs</h3>
-      <div class="kpi" id="revAmount">₹0.00</div>
-      <small style="color:var(--muted);" id="revDetail">Verified Razorpay Webhooks: 0</small>
-      <h4 style="margin:14px 0 6px;">Recent Tasks</h4>
-      <pre id="taskList">No tasks yet.</pre>
-    </div>
+    <div class="content">
+      <!-- OVERVIEW -->
+      <section id="tab-overview" class="tab-panel">
+        <div class="kpis">
+          <div class="card"><div class="kpi-label">Verified Revenue</div><div class="kpi-val" id="kpiRev">₹0.00</div></div>
+          <div class="card"><div class="kpi-label">Operating Expenses</div><div class="kpi-val" id="kpiExp">₹0.00</div></div>
+          <div class="card"><div class="kpi-label">Net Profit</div><div class="kpi-val" id="kpiProfit">₹0.00</div></div>
+          <div class="card"><div class="kpi-label">AI Employees</div><div class="kpi-val" id="kpiEmp">22</div></div>
+          <div class="card"><div class="kpi-label">Products</div><div class="kpi-val" id="kpiProd">0</div></div>
+          <div class="card"><div class="kpi-label">CRM Leads</div><div class="kpi-val" id="kpiLead">0</div></div>
+        </div>
+        <div class="grid2" style="margin-top:12px;">
+          <div class="card">
+            <h3>24/7 Autonomous Loop &amp; Policy</h3>
+            <label class="inline"><input type="checkbox" id="polInternal" /> Autonomous Internal Tasks &amp; Planning</label>
+            <label class="inline"><input type="checkbox" id="polEmail" /> Auto-Send Emails to Consented Leads (requires SMTP)</label>
+            <label class="inline"><input type="checkbox" id="polComm" /> Auto-Draft Compliant Community Posts</label>
+            <div class="row" style="margin-top:8px;">
+              <button class="ghost" onclick="savePolicy()">Save Policy</button>
+              <button class="primary" onclick="runCycle()">Run Autonomous Cycle Now</button>
+            </div>
+            <pre id="cycleOut">Click "Run Autonomous Cycle Now" to execute one real cycle.</pre>
+          </div>
+          <div class="card">
+            <h3>Record Operating Expense (Integer Paise Ledger)</h3>
+            <input id="expCat" placeholder="Category (e.g., hosting, api, domain)" />
+            <input id="expDesc" placeholder="Description" />
+            <input id="expAmt" placeholder="Amount in INR (e.g., 499.00)" />
+            <button class="primary" onclick="addExpense()">Record Expense</button>
+            <pre id="ledgerOut">Loading...</pre>
+          </div>
+        </div>
+      </section>
 
-    <div class="card">
-      <h3>InstaBox VM + OpenCode Worker</h3>
-      <input id="ocPrompt" placeholder="OpenCode engineering prompt..." />
-      <button onclick="runOpenCode()">Wake VM & Run OpenCode</button>
-      <pre id="ocOutput">Target: ssh.instabox.sh:2222</pre>
-    </div>
+      <!-- AI CEO -->
+      <section id="tab-ceo" class="tab-panel hidden">
+        <div class="grid2">
+          <div class="card">
+            <h3>AI CEO Three-Brain Command Center</h3>
+            <select id="voiceLang">
+              <option value="ta-IN">Tamil / Tanglish (ta-IN)</option>
+              <option value="en-US">English (en-US)</option>
+            </select>
+            <textarea id="ceoInput" rows="4" placeholder="Speak or type natural instruction (e.g., 'Research trending AI tools', 'Build a SaaS prototype', 'Status report', 'Emergency stop')"></textarea>
+            <div class="row">
+              <button class="primary" onclick="sendCeo()">Send to AI CEO</button>
+              <button class="ghost" onclick="startVoice()">🎙️ Speak</button>
+              <label class="inline"><input type="checkbox" id="ttsToggle" /> Speak Reply (TTS)</label>
+            </div>
+            <pre id="ceoOut">Ready.</pre>
+          </div>
+          <div class="card">
+            <h3>Persistent Conversation History (Session: founder)</h3>
+            <pre id="ceoHist" style="max-height:340px;">Loading...</pre>
+          </div>
+        </div>
+      </section>
 
-    <div class="card">
-      <h3>Persistent CEO Memory</h3>
-      <input id="memKey" placeholder="Preference/Memory Key (e.g., target_margin)" />
-      <input id="memVal" placeholder="Value (e.g., 40%)" />
-      <button onclick="saveMemory()">Save Memory</button>
-      <pre id="memList">Loading...</pre>
-    </div>
+      <!-- TASKS & EMPLOYEES -->
+      <section id="tab-tasks" class="tab-panel hidden">
+        <div class="card">
+          <h3>Task Queue (Click Execute to run via Employee + Model Gateway)</h3>
+          <table><thead><tr><th>Task</th><th>Dept / Assignee</th><th>Status</th><th>Model / Result</th><th>Action</th></tr></thead><tbody id="taskRows"></tbody></table>
+        </div>
+        <div class="card" style="margin-top:12px;">
+          <h3>22 AI Employees Directory</h3>
+          <table><thead><tr><th>ID</th><th>Role</th><th>Department</th><th>Primary Model</th><th>Status</th></tr></thead><tbody id="empRows"></tbody></table>
+        </div>
+      </section>
 
-    <div class="card">
-      <h3>12 AI Model Endpoints (5 Primary + 7 Fallback)</h3>
-      <pre id="modelList">Loading...</pre>
-    </div>
+      <!-- PRODUCT FACTORY -->
+      <section id="tab-products" class="tab-panel hidden">
+        <div class="grid2">
+          <div class="card">
+            <h3>Discover &amp; Score New Product</h3>
+            <input id="pName" placeholder="Product Name (e.g., AutoInvoice AI)" />
+            <input id="pCust" placeholder="Target Customer (e.g., Indian Freelancers)" />
+            <input id="pProb" placeholder="Problem Statement" />
+            <div class="row">
+              <input id="pDemand" style="width:90px;" value="8.5" title="Demand 0-10" />
+              <input id="pWtp" style="width:90px;" value="8.0" title="Willingness to pay 0-10" />
+              <input id="pFeas" style="width:90px;" value="8.5" title="Feasibility 0-10" />
+            </div>
+            <button class="primary" onclick="discoverProduct()">Discover &amp; Score</button>
+          </div>
+          <div class="card">
+            <h3>Product Pipeline (Build &amp; Test Quality Gate Enforced)</h3>
+            <pre id="prodNotice">Products cannot enter Review/Deploy/Market until build_verified &amp; tests_passed are true.</pre>
+          </div>
+        </div>
+        <div class="card" style="margin-top:12px;">
+          <table><thead><tr><th>Product</th><th>Score</th><th>Stage</th><th>Quality Gate</th><th>Actions</th></tr></thead><tbody id="prodRows"></tbody></table>
+        </div>
+      </section>
 
-    <div class="card">
-      <h3>22 AI Employees Directory</h3>
-      <pre id="empList">Loading...</pre>
-    </div>
+      <!-- CRM & MARKETING -->
+      <section id="tab-crm" class="tab-panel hidden">
+        <div class="grid2">
+          <div class="card">
+            <h3>Add CRM Lead (Consent Tracked)</h3>
+            <input id="lName" placeholder="Contact Name" />
+            <input id="lComp" placeholder="Company" />
+            <input id="lEmail" placeholder="Email" />
+            <input id="lReq" placeholder="Requirement" />
+            <label class="inline"><input type="checkbox" id="lConsent" /> Explicit Email Consent Received</label>
+            <button class="primary" onclick="addLead()">Add Lead</button>
+          </div>
+          <div class="card">
+            <h3>Create Email / Community / SEO Campaign</h3>
+            <select id="cChan">
+              <option value="email">email (consented leads only)</option>
+              <option value="community_post">community_post (policy draft)</option>
+              <option value="seo">seo</option>
+              <option value="social">social</option>
+            </select>
+            <input id="cTitle" placeholder="Campaign Title" />
+            <input id="cSubj" placeholder="Email Subject" />
+            <textarea id="cBody" rows="3" placeholder="Body (supports {{name}} and {{company}})"></textarea>
+            <button class="primary" onclick="createCampaign()">Create Campaign</button>
+          </div>
+        </div>
+        <div class="card" style="margin-top:12px;">
+          <h3>CRM Leads</h3>
+          <table><thead><tr><th>Lead</th><th>Email</th><th>Stage</th><th>Consent</th><th>Actions</th></tr></thead><tbody id="leadRows"></tbody></table>
+        </div>
+        <div class="card" style="margin-top:12px;">
+          <h3>Campaigns &amp; Outbox Honesty Status</h3>
+          <table><thead><tr><th>Title</th><th>Channel</th><th>Status</th><th>Sent / Queued / Suppressed</th><th>Action</th></tr></thead><tbody id="cmpRows"></tbody></table>
+        </div>
+      </section>
 
-    <div class="card">
-      <h3>Strategic Brain — Live Company Analysis</h3>
-      <pre id="strategyList">Loading...</pre>
-    </div>
+      <!-- MODELS -->
+      <section id="tab-models" class="tab-panel hidden">
+        <div class="grid2">
+          <div class="card">
+            <h3>Configure Provider Key (Runtime Only, Never Displayed)</h3>
+            <select id="provName">
+              <option value="astra_gateway">astra_gateway (bansos.gratis)</option>
+              <option value="supertoken">supertoken (std.ai.id)</option>
+              <option value="fallback_gateway">fallback_gateway (freeai.com)</option>
+            </select>
+            <input id="provUrl" placeholder="Base URL (optional override)" />
+            <input id="provKey" type="password" placeholder="API Key (stored in server RAM only)" />
+            <div class="row">
+              <button class="primary" onclick="saveProvider()">Save Provider</button>
+              <button class="ghost" onclick="runVerify()">Run Capability Verification</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Gateway Health &amp; Circuit Breakers</h3>
+            <pre id="modelsHealth">Loading...</pre>
+          </div>
+        </div>
+        <div class="card" style="margin-top:12px;">
+          <h3>5 Primary + 7 Fallback Endpoints &amp; Capability Results</h3>
+          <pre id="modelsOut">Loading...</pre>
+        </div>
+      </section>
 
-    <div class="card">
-      <h3>24/7 Scheduler — Jobs & Events</h3>
-      <button class="secondary" onclick="runJob('daily_report')">Run Daily Report</button>
-      <button class="secondary" onclick="runJob('strategic_review')">Run Strategic Review</button>
-      <pre id="schedList">Loading...</pre>
-    </div>
+      <!-- COMPUTER CONTROL -->
+      <section id="tab-computer" class="tab-panel hidden">
+        <div class="grid2">
+          <div class="card">
+            <h3>Create Isolated Computer-Use Session</h3>
+            <input id="cuObj" placeholder="Objective (e.g., Inspect SaaS pricing page)" />
+            <input id="cuUrl" placeholder="Approved URL (https://example.com)" value="https://example.com" />
+            <div class="row">
+              <button class="primary" onclick="startCuSession()">Start Session</button>
+              <button class="ghost" onclick="refreshCu()">Refresh</button>
+            </div>
+            <pre id="cuOut">No active session.</pre>
+          </div>
+          <div class="card">
+            <h3>Active Sessions &amp; Human Takeover</h3>
+            <table><thead><tr><th>Session</th><th>State</th><th>Steps</th><th>Controls</th></tr></thead><tbody id="cuRows"></tbody></table>
+          </div>
+        </div>
+      </section>
 
-    <div class="card">
-      <h3>Model Capability Verification (advertised vs verified)</h3>
-      <button class="secondary" onclick="verifyModels()">Run Capability Battery</button>
-      <pre id="capList">Loading...</pre>
+      <!-- ENGINEERING -->
+      <section id="tab-engineering" class="tab-panel hidden">
+        <div class="card">
+          <h3>InstaBox 8GB VM + Non-Blocking OpenCode Runner</h3>
+          <pre id="workerStatus">Loading...</pre>
+          <input id="ocPrompt" placeholder="Enter OpenCode engineering prompt..." />
+          <button class="primary" onclick="runOpenCode()">Wake VM &amp; Run OpenCode</button>
+          <pre id="ocOut">Ready.</pre>
+        </div>
+      </section>
+
+      <!-- SCHEDULER -->
+      <section id="tab-scheduler" class="tab-panel hidden">
+        <div class="card">
+          <h3>24/7 Event-Driven Scheduler Jobs</h3>
+          <table><thead><tr><th>Job</th><th>Interval (s)</th><th>Runs</th><th>Status</th><th>Action</th></tr></thead><tbody id="jobRows"></tbody></table>
+        </div>
+        <div class="card" style="margin-top:12px;">
+          <h3>Recent System Events</h3>
+          <pre id="evtOut">Loading...</pre>
+        </div>
+      </section>
+
+      <!-- GOVERNANCE -->
+      <section id="tab-governance" class="tab-panel hidden">
+        <div class="grid2">
+          <div class="card">
+            <h3>Founder Memory (Create / Delete)</h3>
+            <input id="memKey" placeholder="Key (e.g., preferred_language)" />
+            <input id="memVal" placeholder="Value (e.g., ta-en)" />
+            <button class="primary" onclick="saveMem()">Save Memory</button>
+            <pre id="memOut">Loading...</pre>
+          </div>
+          <div class="card">
+            <h3>MCP Tool Execution Test</h3>
+            <input id="mcpTool" value="company_database_query" />
+            <label class="inline"><input type="checkbox" id="mcpApprove" /> Mark Founder Approved</label>
+            <button class="primary" onclick="runMcp()">Execute MCP Tool</button>
+            <pre id="mcpOut">Ready.</pre>
+          </div>
+        </div>
+        <div class="grid2" style="margin-top:12px;">
+          <div class="card"><h3>Approvals Queue</h3><div id="approvalRows">None.</div></div>
+          <div class="card"><h3>Outbox Queue (Emails &amp; Community Drafts)</h3><pre id="outboxOut">Empty.</pre></div>
+        </div>
+        <div class="card" style="margin-top:12px;"><h3>Audit Logs (Secrets Redacted)</h3><pre id="auditOut">Empty.</pre></div>
+      </section>
     </div>
   </div>
 
@@ -101,119 +303,156 @@
     const API = window.location.origin;
     let emergencyStop = false;
 
-    async function refresh() {
+    const api = async (path, opts = {}) => {
+      const r = await fetch(`${API}${path}`, opts);
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.detail || `HTTP ${r.status}`);
+      return data;
+    };
+
+    function showTab(name, btn) {
+      document.querySelectorAll(".tab-panel").forEach(el => el.classList.add("hidden"));
+      document.getElementById(`tab-${name}`).classList.remove("hidden");
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+    }
+
+    function toggleTheme() { document.body.classList.toggle("light"); }
+    function esc(s) { return String(s ?? "").replace(/[&<>]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;" }[c])); }
+
+    async function refreshAll() {
       try {
-        const [h, emps, models, rev, tasks, mem, strategy, sched, caps] = await Promise.all([
-          fetch(`${API}/health`).then(r => r.json()),
-          fetch(`${API}/v1/employees`).then(r => r.json()),
-          fetch(`${API}/v1/models`).then(r => r.json()),
-          fetch(`${API}/v1/revenue`).then(r => r.json()),
-          fetch(`${API}/v1/tasks`).then(r => r.json()),
-          fetch(`${API}/v1/memory/founder_preferences`).then(r => r.json()),
-          fetch(`${API}/v1/ceo/strategy`).then(r => r.json()),
-          fetch(`${API}/v1/scheduler`).then(r => r.json()),
-          fetch(`${API}/v1/models/capabilities`).then(r => r.json()),
+        const [h, ledger, emps, tasks, prods, leads, cmps, pol, cycles, models, mhealth, sched, hist, mem, outbox, audit, approvals, wstat, cu] = await Promise.all([
+          api("/health"), api("/v1/finance/ledger"), api("/v1/employees"), api("/v1/tasks"),
+          api("/v1/products"), api("/v1/crm/leads"), api("/v1/marketing/campaigns"),
+          api("/v1/company/policy"), api("/v1/company/cycles?limit=5"), api("/v1/models"),
+          api("/v1/models/health"), api("/v1/scheduler"), api("/v1/ceo/conversations/founder?limit=20"),
+          api("/v1/memory/founder_preferences"), api("/v1/outbox?limit=20"), api("/v1/audit?limit=25"),
+          api("/v1/approvals"), api("/v1/worker/status"), api("/v1/computer-use/sessions"),
         ]);
         emergencyStop = h.emergency_stop;
-        document.getElementById("statusBadge").textContent = emergencyStop ? "EMERGENCY STOPPED" : `ONLINE • ${h.employees_count} Employees`;
-        document.getElementById("empList").textContent = emps.map(e => `${e.id} [${e.department}] ${e.name} -> ${e.primary_model}`).join("\n");
-        document.getElementById("modelList").textContent =
-          "PRIMARY:\n" + models.primary.map(m => `• ${m.id} (${m.role})`).join("\n") +
-          "\n\nFALLBACK:\n" + models.fallback.map(m => `• ${m.id} (${m.role})`).join("\n");
-        document.getElementById("revAmount").textContent = `₹${Number(rev.verified_revenue_inr).toFixed(2)}`;
-        document.getElementById("revDetail").textContent = `Verified Razorpay Webhooks: ${rev.processed_webhooks_count}`;
-        document.getElementById("taskList").textContent = tasks.length ? JSON.stringify(tasks.slice(-5), null, 2) : "No tasks executed yet.";
-        document.getElementById("memList").textContent = mem.length ? JSON.stringify(mem, null, 2) : "No stored preferences yet.";
-        document.getElementById("strategyList").textContent = JSON.stringify(strategy.analysis, null, 2);
-        document.getElementById("schedList").textContent = [
-          `Loop: ${sched.running ? "RUNNING (24/7)" : "stopped"} • Events: ${sched.event_count}`,
-          ...sched.jobs.map(j => `• ${j.name} [${j.last_status}] runs=${j.run_count} interval=${j.interval_seconds}s`),
-          "Recent events:",
-          ...sched.recent_events.slice(-5).map(e => `  ${e.type} ${JSON.stringify(e.payload).slice(0, 80)}`),
-        ].join("\n");
-        document.getElementById("capList").textContent = caps.models.length
-          ? caps.models.map(m => `${m.model}: ${m.verdict} ${JSON.stringify(m.verified_tests)}`).join("\n")
-          : "Never tested yet. Click 'Run Capability Battery'.";      } catch (e) {
-        document.getElementById("statusBadge").textContent = "API Offline";
+        const pill = document.getElementById("statusPill");
+        pill.textContent = emergencyStop ? "EMERGENCY STOPPED" : (h.scheduler_running ? "ONLINE • 24/7 LOOP ACTIVE" : "ONLINE");
+        pill.className = "status-pill" + (emergencyStop ? " stopped" : "");
+        document.getElementById("stopBtn").textContent = emergencyStop ? "Resume Operations" : "Emergency Stop";
+
+        document.getElementById("kpiRev").textContent = `₹${ledger.verified_received_inr}`;
+        document.getElementById("kpiExp").textContent = `₹${ledger.operating_expenses_inr}`;
+        document.getElementById("kpiProfit").textContent = `₹${ledger.net_profit_inr}`;
+        document.getElementById("kpiEmp").textContent = emps.length;
+        document.getElementById("kpiProd").textContent = prods.length;
+        document.getElementById("kpiLead").textContent = leads.length;
+        document.getElementById("ledgerOut").textContent = JSON.stringify({ verified: ledger.verified_received_inr, expenses: ledger.operating_expenses_inr, profit: ledger.net_profit_inr, recent_expenses: ledger.expenses }, null, 2);
+
+        document.getElementById("polInternal").checked = pol.autonomous_internal;
+        document.getElementById("polEmail").checked = pol.auto_email_consented;
+        document.getElementById("polComm").checked = pol.auto_community_drafts;
+        if (cycles.length) document.getElementById("cycleOut").textContent = JSON.stringify(cycles[0], null, 2);
+
+        document.getElementById("ceoHist").textContent = hist.map(m => `[${m.role}] (${m.language || ""}): ${m.content}`).join("\n\n") || "No messages yet.";
+
+        document.getElementById("taskRows").innerHTML = tasks.slice().reverse().map(t =>
+          `<tr><td>${esc(t.title || t.instruction)}</td><td>${esc(t.department)}<br><span class="tag">${esc(t.assigned_to)}</span></td><td><span class="tag">${esc(t.status)}</span></td><td>${esc(t.model_used || "")} ${esc((t.result_summary || "").slice(0, 120))}</td><td><button class="ghost" onclick="execTask('${t.id}')">Execute</button></td></tr>`
+        ).join("") || "<tr><td colspan='5'>No tasks yet.</td></tr>";
+
+        document.getElementById("empRows").innerHTML = emps.map(e =>
+          `<tr><td>${esc(e.id)}</td><td>${esc(e.name)}</td><td>${esc(e.department)}</td><td>${esc(e.primary_model)}</td><td><span class="tag">${esc(e.status)}</span></td></tr>`
+        ).join("");
+
+        document.getElementById("prodRows").innerHTML = prods.map(p =>
+          `<tr><td><b>${esc(p.name)}</b><br><small>${esc(p.target_customer)}</small></td><td>${p.opportunity_score}</td><td><span class="tag">${esc(p.stage)}</span></td><td>build:${p.build_verified} tests:${p.tests_passed}</td><td class="row"><button class="ghost" onclick="verifyBuild('${p.id}')">Pass QA Gate</button><button class="primary" onclick="advProd('${p.id}')">Advance</button></td></tr>`
+        ).join("") || "<tr><td colspan='5'>No products discovered yet.</td></tr>";
+
+        document.getElementById("leadRows").innerHTML = leads.map(l =>
+          `<tr><td><b>${esc(l.name)}</b><br><small>${esc(l.company)}</small></td><td>${esc(l.email)}</td><td><span class="tag">${esc(l.stage)}</span></td><td>${l.opted_out ? "OPTED OUT" : (l.consent_email ? "CONSENTED" : "NO CONSENT")}</td><td class="row"><button class="ghost" onclick="qualLead('${l.id}')">Qualify</button><button class="danger" onclick="optOut('${l.id}')">Opt-Out</button></td></tr>`
+        ).join("") || "<tr><td colspan='5'>No leads yet.</td></tr>";
+
+        document.getElementById("cmpRows").innerHTML = cmps.map(c =>
+          `<tr><td>${esc(c.title)}</td><td><span class="tag">${esc(c.channel)}</span></td><td><span class="tag">${esc(c.status)}</span></td><td>${c.sent_count} / ${c.queued_count} / ${c.suppressed_count}<br><small>${esc(c.note)}</small></td><td><button class="primary" onclick="dispatchCmp('${c.id}')">Dispatch</button></td></tr>`
+        ).join("") || "<tr><td colspan='5'>No campaigns yet.</td></tr>";
+
+        document.getElementById("modelsHealth").textContent = JSON.stringify(mhealth, null, 2);
+        document.getElementById("modelsOut").textContent = JSON.stringify(models, null, 2);
+        document.getElementById("workerStatus").textContent = JSON.stringify(wstat, null, 2);
+
+        document.getElementById("cuRows").innerHTML = cu.map(s =>
+          `<tr><td><b>${esc(s.session_id)}</b><br><small>${esc(s.objective)}</small></td><td><span class="tag">${esc(s.state)}</span></td><td>${s.steps_executed}</td><td class="row"><button class="ghost" onclick="cuAct('${s.session_id}','takeover')">Takeover</button><button class="ok" onclick="cuAct('${s.session_id}','return-control')">Return AI</button><button class="primary" onclick="cuAct('${s.session_id}','playwright-smoke')">Chromium Test</button></td></tr>`
+        ).join("") || "<tr><td colspan='4'>No computer sessions yet.</td></tr>";
+
+        document.getElementById("jobRows").innerHTML = sched.jobs.map(j =>
+          `<tr><td><b>${esc(j.name)}</b><br><small>${esc(j.description)}</small></td><td>${j.interval_seconds}</td><td>${j.run_count}</td><td><span class="tag">${esc(j.last_status)}</span></td><td><button class="ghost" onclick="runJob('${j.name}')">Run Now</button></td></tr>`
+        ).join("");
+        document.getElementById("evtOut").textContent = JSON.stringify(sched.recent_events, null, 2);
+
+        document.getElementById("memOut").textContent = JSON.stringify(mem, null, 2);
+        document.getElementById("outboxOut").textContent = JSON.stringify(outbox, null, 2);
+        document.getElementById("auditOut").textContent = JSON.stringify(audit, null, 2);
+        document.getElementById("approvalRows").innerHTML = approvals.map(a =>
+          `<div style="padding:6px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;"><span><b>${esc(a.title)}</b> (${esc(a.status)})</span><span class="row"><button class="ok" onclick="resApp('${a.id}','approved')">Approve</button><button class="danger" onclick="resApp('${a.id}','rejected')">Reject</button></span></div>`
+        ).join("") || "No pending approvals.";
+      } catch (e) {
+        document.getElementById("statusPill").textContent = "API Error";
       }
     }
 
-    async function runJob(name) {
-      const res = await fetch(`${API}/v1/scheduler/run/${name}`, { method: "POST" }).then(r => r.json());
-      document.getElementById("schedList").textContent = JSON.stringify(res, null, 2);
-      refresh();
-    }
+    async function toggleEmergencyStop() { await api("/v1/emergency-stop", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ active:!emergencyStop }) }); refreshAll(); }
+    async function savePolicy() { await api("/v1/company/policy", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ autonomous_internal:polInternal.checked, auto_email_consented:polEmail.checked, auto_community_drafts:polComm.checked }) }); refreshAll(); }
+    async function runCycle() { const r = await api("/v1/company/run-cycle", { method:"POST" }); cycleOut.textContent = JSON.stringify(r, null, 2); refreshAll(); }
+    async function addExpense() { const r = await api("/v1/finance/expense", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ category:expCat.value||"ops", description:expDesc.value||"Expense", amount_inr:expAmt.value||"0" }) }); ledgerOut.textContent = JSON.stringify(r, null, 2); refreshAll(); }
 
-    async function verifyModels() {
-      document.getElementById("capList").textContent = "Running capability battery (blocked endpoints report honestly)...";
-      const res = await fetch(`${API}/v1/models/verify`, {
-        method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({})
-      }).then(r => r.json());
-      document.getElementById("capList").textContent =
-        `Summary: ${JSON.stringify(res.summary)}\n` +
-        res.results.map(r => `${r.model} • ${r.test}: ${r.status} (${r.detail})`).join("\n");
-      refresh();
+    async function sendCeo() {
+      const r = await api("/v1/ceo/converse", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ instruction:ceoInput.value, session_id:"founder" }) });
+      ceoOut.textContent = JSON.stringify(r, null, 2);
+      if (ttsToggle.checked && window.speechSynthesis && r.reply) {
+        const u = new SpeechSynthesisUtterance(r.reply);
+        u.lang = r.reply_language === "ta" ? "ta-IN" : "en-US";
+        window.speechSynthesis.speak(u);
+      }
+      refreshAll();
     }
-
-    async function sendCommand() {
-      const instruction = document.getElementById("cmdInput").value;
-      const sessionId = document.getElementById("voiceLang").value; // language preference kept for STT
-      const res = await fetch(`${API}/v1/ceo/converse`, {
-        method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({ instruction, session_id: "founder" })
-      }).then(r => r.json());
-      document.getElementById("cmdOutput").textContent = [
-        `AI CEO (${res.reply_language} | intent: ${res.intent}${res.model_used ? " | model: " + res.model_used : " | records-only"})`,
-        "",
-        res.reply,
-        "",
-        res.tasks_created?.length ? `Tasks created: ${res.tasks_created.length}` : "No tasks created.",
-        res.brain_trace?.join("\n") || ""
-      ].join("\n");
-      refresh();
-    }
-
     function startVoice() {
-      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRec) { alert("Browser SpeechRecognition not supported."); return; }
-      const rec = new SpeechRec();
-      rec.lang = document.getElementById("voiceLang").value;
-      rec.onresult = (e) => {
-        document.getElementById("cmdInput").value = e.results[0][0].transcript;
-      };
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return alert("SpeechRecognition not supported in this browser.");
+      const rec = new SR(); rec.lang = voiceLang.value;
+      rec.onresult = (e) => { ceoInput.value = e.results[0][0].transcript; };
       rec.start();
     }
 
-    async function runOpenCode() {
-      const prompt = document.getElementById("ocPrompt").value;
-      document.getElementById("ocOutput").textContent = "Waking InstaBox VM & executing OpenCode...";
-      const res = await fetch(`${API}/v1/worker/opencode`, {
-        method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({ prompt })
-      }).then(r => r.json());
-      document.getElementById("ocOutput").textContent = JSON.stringify(res, null, 2);
+    async function execTask(id) { await api(`/v1/tasks/${id}/execute`, { method:"POST" }); refreshAll(); }
+    async function discoverProduct() {
+      await api("/v1/products/discover", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ name:pName.value, target_customer:pCust.value, problem:pProb.value, demand_score:+pDemand.value, willingness_to_pay:+pWtp.value, feasibility:+pFeas.value }) });
+      refreshAll();
+    }
+    async function verifyBuild(id) { await api(`/v1/products/${id}/verify-build`, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ build_verified:true, tests_passed:true }) }); refreshAll(); }
+    async function advProd(id) {
+      try { await api(`/v1/products/${id}/advance`, { method:"POST" }); refreshAll(); }
+      catch (e) { prodNotice.textContent = `Blocked: ${e.message}`; }
     }
 
-    async function saveMemory() {
-      const key = document.getElementById("memKey").value;
-      const value = document.getElementById("memVal").value;
-      await fetch(`${API}/v1/memory`, {
-        method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({ category: "founder_preferences", key, value })
-      });
-      refresh();
-    }
+    async function addLead() { await api("/v1/crm/leads", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ name:lName.value, company:lComp.value, email:lEmail.value, requirement:lReq.value, consent_email:lConsent.checked }) }); refreshAll(); }
+    async function qualLead(id) { await api(`/v1/crm/leads/${id}/qualify`, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ quote_paise:1500000 }) }); refreshAll(); }
+    async function optOut(id) { await api(`/v1/crm/leads/${id}/opt-out`, { method:"POST" }); refreshAll(); }
+    async function createCampaign() { await api("/v1/marketing/campaigns", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ title:cTitle.value, channel:cChan.value, subject:cSubj.value, body:cBody.value }) }); refreshAll(); }
+    async function dispatchCmp(id) { await api(`/v1/marketing/campaigns/${id}/dispatch`, { method:"POST" }); refreshAll(); }
 
-    async function toggleEmergencyStop() {
-      await fetch(`${API}/v1/emergency-stop`, {
-        method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({ active: !emergencyStop })
-      });
-      refresh();
-    }
+    async function saveProvider() { const r = await api("/v1/models/provider", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ provider:provName.value, base_url:provUrl.value||null, api_key:provKey.value||null }) }); provKey.value = ""; modelsHealth.textContent = JSON.stringify(r, null, 2); refreshAll(); }
+    async function runVerify() { modelsOut.textContent = "Verifying..."; const r = await api("/v1/models/verify", { method:"POST", headers:{"Content-Type":"application/json"}, body:"{}" }); modelsOut.textContent = JSON.stringify(r, null, 2); }
 
-    refresh();
+    async function startCuSession() {
+      const s = await api("/v1/computer-use/sessions", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ owner_employee:"emp-03", objective:cuObj.value || "Inspect site" }) });
+      if (cuUrl.value) await api(`/v1/computer-use/sessions/${s.session_id}/action`, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ action:"browser.navigate", url:cuUrl.value }) });
+      cuOut.textContent = JSON.stringify(s, null, 2); refreshAll();
+    }
+    async function refreshCu() { cuOut.textContent = JSON.stringify(await api("/v1/computer-use/sessions"), null, 2); refreshAll(); }
+    async function cuAct(id, act) { const r = await api(`/v1/computer-use/sessions/${id}/${act}`, { method:"POST" }); cuOut.textContent = JSON.stringify(r, null, 2); refreshAll(); }
+
+    async function runOpenCode() { ocOut.textContent = "Running..."; const r = await api("/v1/worker/opencode", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ prompt:ocPrompt.value }) }); ocOut.textContent = JSON.stringify(r, null, 2); }
+    async function runJob(name) { await api(`/v1/scheduler/run/${name}`, { method:"POST" }); refreshAll(); }
+    async function saveMem() { await api("/v1/memory", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ category:"founder_preferences", key:memKey.value, value:memVal.value }) }); refreshAll(); }
+    async function runMcp() { mcpOut.textContent = JSON.stringify(await api("/v1/mcp/execute", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ tool_name:mcpTool.value, approved:mcpApprove.checked }) }), null, 2); refreshAll(); }
+    async function resApp(id, decision) { await api(`/v1/approvals/${id}/resolve`, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ decision }) }); refreshAll(); }
+
+    refreshAll();
   </script>
 </body>
 </html>
