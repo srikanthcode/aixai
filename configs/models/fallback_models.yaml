@@ -1,0 +1,23 @@
+fallback_models:
+  universal:
+    model: cheaperinference/nemotron-3.5-lightning-free
+  coding:
+    model: auto/coding:free
+  reasoning:
+    model: auto/reasoning:free
+  communication:
+    model: auto/chat:free
+  secondary:
+    model: cheaperinference/glyph-cluster
+  tertiary:
+    model: cheaperinference/beam-contributor
+  additional:
+    model: cheaperinference/flint-v1.1
+
+routing:
+  automatic_fallback: true
+  capability_verification: required
+  circuit_breaker: true
+  preserve_task_state: true
+  max_retries_per_endpoint: 2
+  defer_when_all_unavailable: true

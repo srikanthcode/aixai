@@ -1,0 +1,12 @@
+instabox:
+  wake_url_env: INSTABOX_WAKE_URL
+  ssh_host: ssh.instabox.sh
+  ssh_port: 2222
+  ssh_user_env: INSTABOX_SSH_USER
+  wake_wait_seconds: 7
+  ram_gb: 8
+  max_concurrent_heavy_builds: 1
+opencode:
+  binary: opencode
+  non_interactive_flag: run
+  timeout_seconds: 1800

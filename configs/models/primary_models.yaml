@@ -1,0 +1,16 @@
+primary_models:
+  executive:
+    provider: bansos
+    model: gpt-6.3-astra
+  strategic_thinking:
+    provider: supertoken
+    model: st/deepseek-v4.1-flash-free
+  engineering:
+    provider: supertoken
+    model: st/MiniMaxAI/MiniMax-M2.7:FREE
+  research_and_operations:
+    provider: supertoken
+    model: st/zai-org/GLM-5.3-Flash:FREE
+  verification:
+    provider: supertoken
+    model: st/deepseek-ai/DeepSeek-V4-Flash-0731-free

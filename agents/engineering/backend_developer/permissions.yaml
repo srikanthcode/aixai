@@ -1,0 +1,2 @@
+autonomy_level: 2
+allowed_tools: ['opencode', 'git', 'db']

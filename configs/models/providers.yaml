@@ -1,0 +1,20 @@
+providers:
+  bansos:
+    name: Astra Gateway
+    base_url: https://bansos.gratis/v1
+    api_key_env: ASTRA_API_KEY
+    experimental: true
+  supertoken:
+    name: SuperToken
+    base_url: https://std.ai.id/v1
+    api_key_env: SUPERTOKEN_API_KEY
+    experimental: false
+  fallback_gateway:
+    name: FreeAI Fallback Gateway
+    base_url: https://www.freeai.com/api/v1
+    api_key_env: FALLBACK_API_KEY
+    experimental: false
+  ollama:
+    name: Local Ollama
+    base_url: http://localhost:11434/v1
+    enabled_env: OLLAMA_ENABLED

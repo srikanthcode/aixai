@@ -1,0 +1,18 @@
+[project]
+name = "aixphonic-ai-company"
+version = "1.0.0"
+description = "Aixphonic AI Company OS — Autonomous AI CEO, 22 AI Employees, 12 Model Endpoints"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn>=0.32.0",
+    "pydantic>=2.9.0",
+    "httpx>=0.27.0",
+    "pyyaml>=6.0.2",
+    "sqlalchemy>=2.0.36",
+    "pytest>=8.3.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

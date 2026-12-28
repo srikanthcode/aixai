@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aixphonic AI Company OS — Founder Control Center</title>
+  <style>
+    :root { --bg: #070b14; --card: #0f172a; --border: #1e293b; --text: #f1f5f9; --muted: #94a3b8; --accent: #3b82f6; --danger: #ef4444; --ok: #10b981; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 24px; }
+    .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 24px; gap: 12px; }
+    .badge { background: #1e293b; padding: 6px 12px; border-radius: 999px; font-size: 13px; margin-right: 8px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .card h3 { margin-top: 0; font-size: 16px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    button { background: var(--accent); color: white; border: none; padding: 9px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; margin-right: 6px; margin-top: 4px; }
+    button.danger { background: var(--danger); }
+    button.secondary { background: #334155; }
+    input, textarea, select { width: 100%; box-sizing: border-box; background: #020617; color: var(--text); border: 1px solid #334155; border-radius: 8px; padding: 10px; margin: 6px 0; }
+    pre { background: #020617; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 12px; max-height: 240px; overflow-y: auto; }
+    .kpi { font-size: 24px; font-weight: 700; color: var(--ok); }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1 style="margin:0;">Aixphonic AI Company OS</h1>
+      <small style="color:var(--muted);">Founder & CEO: Srikanth • 22 AI Employees • 5 Primary + 7 Fallback Models • Asia/Kolkata</small>
+    </div>
+    <div>
+      <span id="statusBadge" class="badge">Connecting...</span>
+      <button id="stopBtn" class="danger" onclick="toggleEmergencyStop()">Emergency Stop</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h3>AI CEO Command Center (Text & Voice)</h3>
+      <select id="voiceLang">
+        <option value="ta-IN">Tamil / Mixed (ta-IN)</option>
+        <option value="en-US">English (en-US)</option>
+      </select>
+      <textarea id="cmdInput" rows="3" placeholder="Speak or type instruction for AI CEO..."></textarea>
+      <button onclick="sendCommand()">Execute Command</button>
+      <button class="secondary" onclick="startVoice()">🎙️ Speak (Voice)</button>
+      <pre id="cmdOutput">Ready.</pre>
+    </div>
+
+    <div class="card">
+      <h3>Verified Revenue & Company KPIs</h3>
+      <div class="kpi" id="revAmount">₹0.00</div>
+      <small style="color:var(--muted);" id="revDetail">Verified Razorpay Webhooks: 0</small>
+      <h4 style="margin:14px 0 6px;">Recent Tasks</h4>
+      <pre id="taskList">No tasks yet.</pre>
+    </div>
+
+    <div class="card">
+      <h3>InstaBox VM + OpenCode Worker</h3>
+      <input id="ocPrompt" placeholder="OpenCode engineering prompt..." />
+      <button onclick="runOpenCode()">Wake VM & Run OpenCode</button>
+      <pre id="ocOutput">Target: ssh.instabox.sh:2222</pre>
+    </div>
+
+    <div class="card">
+      <h3>Persistent CEO Memory</h3>
+      <input id="memKey" placeholder="Preference/Memory Key (e.g., target_margin)" />
+      <input id="memVal" placeholder="Value (e.g., 40%)" />
+      <button onclick="saveMemory()">Save Memory</button>
+      <pre id="memList">Loading...</pre>
+    </div>
+
+    <div class="card">
+      <h3>12 AI Model Endpoints (5 Primary + 7 Fallback)</h3>
+      <pre id="modelList">Loading...</pre>
+    </div>
+
+    <div class="card">
+      <h3>22 AI Employees Directory</h3>
+      <pre id="empList">Loading...</pre>
+    </div>
+
+    <div class="card">
+      <h3>Strategic Brain — Live Company Analysis</h3>
+      <pre id="strategyList">Loading...</pre>
+    </div>
+
+    <div class="card">
+      <h3>24/7 Scheduler — Jobs & Events</h3>
+      <button class="secondary" onclick="runJob('daily_report')">Run Daily Report</button>
+      <button class="secondary" onclick="runJob('strategic_review')">Run Strategic Review</button>
+      <pre id="schedList">Loading...</pre>
+    </div>
+
+    <div class="card">
+      <h3>Model Capability Verification (advertised vs verified)</h3>
+      <button class="secondary" onclick="verifyModels()">Run Capability Battery</button>
+      <pre id="capList">Loading...</pre>
+    </div>
+  </div>
+
+  <script>
+    const API = window.location.origin;
+    let emergencyStop = false;
+
+    async function refresh() {
+      try {
+        const [h, emps, models, rev, tasks, mem, strategy, sched, caps] = await Promise.all([
+          fetch(`${API}/health`).then(r => r.json()),
+          fetch(`${API}/v1/employees`).then(r => r.json()),
+          fetch(`${API}/v1/models`).then(r => r.json()),
+          fetch(`${API}/v1/revenue`).then(r => r.json()),
+          fetch(`${API}/v1/tasks`).then(r => r.json()),
+          fetch(`${API}/v1/memory/founder_preferences`).then(r => r.json()),
+          fetch(`${API}/v1/ceo/strategy`).then(r => r.json()),
+          fetch(`${API}/v1/scheduler`).then(r => r.json()),
+          fetch(`${API}/v1/models/capabilities`).then(r => r.json()),
+        ]);
+        emergencyStop = h.emergency_stop;
+        document.getElementById("statusBadge").textContent = emergencyStop ? "EMERGENCY STOPPED" : `ONLINE • ${h.employees_count} Employees`;
+        document.getElementById("empList").textContent = emps.map(e => `${e.id} [${e.department}] ${e.name} -> ${e.primary_model}`).join("\n");
+        document.getElementById("modelList").textContent =
+          "PRIMARY:\n" + models.primary.map(m => `• ${m.id} (${m.role})`).join("\n") +
+          "\n\nFALLBACK:\n" + models.fallback.map(m => `• ${m.id} (${m.role})`).join("\n");
+        document.getElementById("revAmount").textContent = `₹${Number(rev.verified_revenue_inr).toFixed(2)}`;
+        document.getElementById("revDetail").textContent = `Verified Razorpay Webhooks: ${rev.processed_webhooks_count}`;
+        document.getElementById("taskList").textContent = tasks.length ? JSON.stringify(tasks.slice(-5), null, 2) : "No tasks executed yet.";
+        document.getElementById("memList").textContent = mem.length ? JSON.stringify(mem, null, 2) : "No stored preferences yet.";
+        document.getElementById("strategyList").textContent = JSON.stringify(strategy.analysis, null, 2);
+        document.getElementById("schedList").textContent = [
+          `Loop: ${sched.running ? "RUNNING (24/7)" : "stopped"} • Events: ${sched.event_count}`,
+          ...sched.jobs.map(j => `• ${j.name} [${j.last_status}] runs=${j.run_count} interval=${j.interval_seconds}s`),
+          "Recent events:",
+          ...sched.recent_events.slice(-5).map(e => `  ${e.type} ${JSON.stringify(e.payload).slice(0, 80)}`),
+        ].join("\n");
+        document.getElementById("capList").textContent = caps.models.length
+          ? caps.models.map(m => `${m.model}: ${m.verdict} ${JSON.stringify(m.verified_tests)}`).join("\n")
+          : "Never tested yet. Click 'Run Capability Battery'.";      } catch (e) {
+        document.getElementById("statusBadge").textContent = "API Offline";
+      }
+    }
+
+    async function runJob(name) {
+      const res = await fetch(`${API}/v1/scheduler/run/${name}`, { method: "POST" }).then(r => r.json());
+      document.getElementById("schedList").textContent = JSON.stringify(res, null, 2);
+      refresh();
+    }
+
+    async function verifyModels() {
+      document.getElementById("capList").textContent = "Running capability battery (blocked endpoints report honestly)...";
+      const res = await fetch(`${API}/v1/models/verify`, {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({})
+      }).then(r => r.json());
+      document.getElementById("capList").textContent =
+        `Summary: ${JSON.stringify(res.summary)}\n` +
+        res.results.map(r => `${r.model} • ${r.test}: ${r.status} (${r.detail})`).join("\n");
+      refresh();
+    }
+
+    async function sendCommand() {
+      const instruction = document.getElementById("cmdInput").value;
+      const sessionId = document.getElementById("voiceLang").value; // language preference kept for STT
+      const res = await fetch(`${API}/v1/ceo/converse`, {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ instruction, session_id: "founder" })
+      }).then(r => r.json());
+      document.getElementById("cmdOutput").textContent = [
+        `AI CEO (${res.reply_language} | intent: ${res.intent}${res.model_used ? " | model: " + res.model_used : " | records-only"})`,
+        "",
+        res.reply,
+        "",
+        res.tasks_created?.length ? `Tasks created: ${res.tasks_created.length}` : "No tasks created.",
+        res.brain_trace?.join("\n") || ""
+      ].join("\n");
+      refresh();
+    }
+
+    function startVoice() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) { alert("Browser SpeechRecognition not supported."); return; }
+      const rec = new SpeechRec();
+      rec.lang = document.getElementById("voiceLang").value;
+      rec.onresult = (e) => {
+        document.getElementById("cmdInput").value = e.results[0][0].transcript;
+      };
+      rec.start();
+    }
+
+    async function runOpenCode() {
+      const prompt = document.getElementById("ocPrompt").value;
+      document.getElementById("ocOutput").textContent = "Waking InstaBox VM & executing OpenCode...";
+      const res = await fetch(`${API}/v1/worker/opencode`, {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ prompt })
+      }).then(r => r.json());
+      document.getElementById("ocOutput").textContent = JSON.stringify(res, null, 2);
+    }
+
+    async function saveMemory() {
+      const key = document.getElementById("memKey").value;
+      const value = document.getElementById("memVal").value;
+      await fetch(`${API}/v1/memory`, {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ category: "founder_preferences", key, value })
+      });
+      refresh();
+    }
+
+    async function toggleEmergencyStop() {
+      await fetch(`${API}/v1/emergency-stop`, {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ active: !emergencyStop })
+      });
+      refresh();
+    }
+
+    refresh();
+  </script>
+</body>
+</html>

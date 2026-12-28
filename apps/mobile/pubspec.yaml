@@ -1,0 +1,9 @@
+name: aixphonic_mobile
+description: Aixphonic AI Company OS Mobile Founder Client
+version: 1.0.0+1
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.2

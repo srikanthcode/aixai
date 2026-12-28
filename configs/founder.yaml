@@ -1,0 +1,14 @@
+founder:
+  name: Srikanth
+  role: Founder & CEO
+  preferred_languages:
+    - ta
+    - en
+  autonomy_policy:
+    default_level: 2
+    require_approval_for:
+      - financial_spending
+      - production_deployment
+      - external_bulk_outreach
+      - security_policy_change
+      - credential_modification

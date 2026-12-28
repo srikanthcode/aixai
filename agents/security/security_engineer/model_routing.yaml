@@ -1,0 +1,2 @@
+primary: st/deepseek-ai/DeepSeek-V4-Flash-0731-free
+fallback_chain: ['st/deepseek-ai/DeepSeek-V4-Flash-0731-free', 'st/deepseek-v4.1-flash-free', 'cheaperinference/nemotron-3.5-lightning-free', 'auto/reasoning:free']

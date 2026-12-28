@@ -1,0 +1,13 @@
+voice:
+  realtime:
+    transport: webrtc
+    provider: livekit
+  speech_to_text:
+    provider: faster-whisper
+    languages: ["ta", "en"]
+    vad: silero-vad
+  text_to_speech:
+    streaming: true
+    voices:
+      ta: ta-IN-ValluvarNeural
+      en: en-US-AndrewNeural

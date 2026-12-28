@@ -1,0 +1,12 @@
+security:
+  zero_trust: true
+  default_autonomy_level: 2
+  redact_secrets_in_logs: true
+  treat_external_content_as_untrusted: true
+  emergency_stop_blocks:
+    - agent_execution
+    - task_dispatch
+    - opencode_worker
+    - external_email
+    - production_deployment
+    - payment_mutations

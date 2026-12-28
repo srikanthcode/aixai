@@ -1,0 +1,2 @@
+name: verify_payment
+lifecycle: [Discover, Plan, Execute, Observe, Evaluate, Repair, Verify, Complete]

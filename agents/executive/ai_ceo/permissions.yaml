@@ -1,0 +1,2 @@
+autonomy_level: 3
+allowed_tools: ['plan', 'delegate', 'report']
