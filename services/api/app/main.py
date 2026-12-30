@@ -35,6 +35,26 @@ sys.path.insert(0, str(ROOT_DIR))
 sys.path.insert(0, str(ROOT_DIR / "services" / "worker"))
 sys.path.insert(0, str(ROOT_DIR / "backend" / "src"))
 
+
+def _rebind_render_port() -> None:
+    """Render requires 0.0.0.0 on $PORT even if the start command hardcoded a host/port."""
+    port = os.getenv("PORT")
+    if not port or os.getenv("AIXPHONIC_PORT_REBIND") == "1":
+        return
+    if "uvicorn" not in sys.modules:
+        return
+    env = os.environ.copy()
+    env["AIXPHONIC_PORT_REBIND"] = "1"
+    os.execve(
+        sys.executable,
+        [sys.executable, "-m", "uvicorn", "services.api.app.main:app",
+         "--host", "0.0.0.0", "--port", port],
+        env,
+    )
+
+
+_rebind_render_port()
+
 from instabox_worker import InstaBoxWorker  # noqa: E402
 from aixphonic.agents.persona import profile_for  # noqa: E402
 from aixphonic.computer_use.contracts import ActionTarget, BrowserActionContract  # noqa: E402
