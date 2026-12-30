@@ -6,7 +6,8 @@ __pycache__/
 .pytest_cache/
 node_modules/
 .next/
-dist/
+dist
+*.egg-info//
 build/
 storage/artifacts/*
 !storage/artifacts/.gitkeep

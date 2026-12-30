@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: aixphonic-api
+    runtime: python
+    plan: free
+    branch: upgrade/enterprise-v2
+    buildCommand: poetry install --no-interaction --no-ansi
+    startCommand: poetry run uvicorn services.api.app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /
