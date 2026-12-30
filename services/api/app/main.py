@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import os
 import sys
 import uuid
@@ -26,8 +27,8 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
-from pydantic import BaseModel
+from fastapi.responses import HTMLResponse, StreamingResponse
+from pydantic import BaseModel, ConfigDict
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT_DIR))
@@ -35,10 +36,17 @@ sys.path.insert(0, str(ROOT_DIR / "services" / "worker"))
 sys.path.insert(0, str(ROOT_DIR / "backend" / "src"))
 
 from instabox_worker import InstaBoxWorker  # noqa: E402
+from aixphonic.agents.persona import profile_for  # noqa: E402
 from aixphonic.computer_use.contracts import ActionTarget, BrowserActionContract  # noqa: E402
+from aixphonic.computer_use.desktop.desktop_driver import DesktopDriver  # noqa: E402
+from aixphonic.computer_use.execution.agent_runner import ClosedLoopRunner  # noqa: E402
+from aixphonic.computer_use.filesystem.scoped_filesystem import ScopedFilesystem  # noqa: E402
 from aixphonic.computer_use.runtime import ComputerUseRuntime  # noqa: E402
+from aixphonic.computer_use.terminal.command_executor import SecureTerminalExecutor  # noqa: E402
 from aixphonic.domains.company.autonomous_os import AutonomousCompanyEngine  # noqa: E402
-from aixphonic.domains.finance.ledger import AuthoritativeFinancialLedger, to_paise  # noqa: E402
+from aixphonic.domains.employees.employee_chat import EmployeeChatService  # noqa: E402
+from aixphonic.domains.finance.ledger import AuthoritativeFinancialLedger, to_paise
+from aixphonic.domains.finance.targets import build_summary, normalize_targets  # noqa: E402
 from aixphonic.integrations.manager import list_integrations_status  # noqa: E402
 from aixphonic.persistence.outbox import DurableStore  # noqa: E402
 from aixphonic.tools.mcp.server import MCPToolServer  # noqa: E402
@@ -53,6 +61,8 @@ from .ceo.brains import (
 )
 from .ceo.conversation import ConversationStore
 from .employees import EMPLOYEES, EXECUTIVE_CHAIN
+from . import employees as employees_module
+from .ceo import brains as ceo_brains
 from .gateway import ModelGateway
 from .memory import ExecutiveMemory
 from .scheduler import CompanyJobs, EventSubscribers, SchedulerEngine, register_all
@@ -171,6 +181,100 @@ scheduler.register(
 
 capability_verifier = CapabilityVerifier(gateway=gateway, memory=memory)
 
+# Isolated engineering workspace for computer-use agents (filesystem + terminal).
+WORKSPACE_DIR = ROOT_DIR / "storage" / "workspace"
+WORKSPACE_DIR.mkdir(parents=True, exist_ok=True)
+scoped_fs = ScopedFilesystem(WORKSPACE_DIR)
+scoped_terminal = SecureTerminalExecutor(WORKSPACE_DIR)
+desktop_driver = DesktopDriver()
+
+
+async def _run_employee_goal(employee_id: str, profile: Any, message: str) -> Dict[str, Any]:
+    """Turn an employee chat work instruction into a real persisted, executed task."""
+    task_id = str(uuid.uuid4())
+    task = {
+        "id": task_id,
+        "title": message[:180],
+        "instruction": message,
+        "status": "queued",
+        "assigned_to": employee_id,
+        "assigned_to_name": profile.name,
+        "department": profile.department,
+        "source_intent": "employee_chat",
+        "requires_approval": False,
+    }
+    STATE["tasks"].append(task)
+    durable_store.save_task(
+        task_id=task_id,
+        instruction=message,
+        status="queued",
+        assigned_to=employee_id,
+        department=profile.department,
+        source_intent="employee_chat",
+    )
+    res = await autonomous_os.execute_task(task_id)
+    final = res.get("task") or task
+    status = final.get("status", "queued")
+    summary = final.get("result_summary") or ""
+    if status == "completed":
+        reply = (
+            f"Done, {profile.role} here. I executed the task assigned to me and the result is below.\n\n{summary}"
+        )
+    elif status == "deferred":
+        reply = (
+            "I've queued this as a real task under my name, but every model endpoint is currently unavailable "
+            "so I won't pretend it ran. It stays deferred and will resume automatically when a provider is reachable."
+        )
+    else:
+        reply = f"I picked this up as my task ({task_id}). Current status: {status}.\n{summary}".strip()
+    return {
+        "reply": reply,
+        "action_taken": True,
+        "task_id": task_id,
+        "detail": final,
+    }
+
+
+employee_chat = EmployeeChatService(
+    gateway=gateway,
+    memory=memory,
+    record_audit=durable_store.record_audit,
+    snapshot_fn=lambda: build_snapshot(STATE),
+    run_goal_fn=_run_employee_goal,
+)
+
+
+from .workforce import create_workforce_router  # noqa: E402
+
+app.include_router(
+    create_workforce_router(
+        computer_use=computer_use,
+        gateway=gateway,
+        durable_store=durable_store,
+        state=STATE,
+        scoped_fs=scoped_fs,
+        scoped_terminal=scoped_terminal,
+        desktop_driver=desktop_driver,
+        employee_chat=employee_chat,
+        executive_chain=EXECUTIVE_CHAIN,
+    )
+)
+
+from .intelligence import create_intelligence_router  # noqa: E402
+
+app.include_router(
+    create_intelligence_router(
+        root_dir=ROOT_DIR,
+        db_path=DB_PATH,
+        durable_store=durable_store,
+        state=STATE,
+        gateway=gateway,
+        computer_use=computer_use,
+        scoped_fs=scoped_fs,
+        scoped_terminal=scoped_terminal,
+    )
+)
+
 
 # ---------------------------------------------------------------------------
 # Request schemas
@@ -210,6 +314,15 @@ class ProviderUpdateRequest(BaseModel):
     provider: str
     base_url: Optional[str] = None
     api_key: Optional[str] = None
+
+
+class DiscoverRequest(BaseModel):
+    provider: str = "freeai"
+
+
+class ChainUpdateRequest(BaseModel):
+    models: List[str]
+    role: str = "executive"
 
 
 class PolicyUpdateRequest(BaseModel):
@@ -301,6 +414,19 @@ class ComputerActionPayload(BaseModel):
     approved: bool = False
 
 
+class EmployeeChatRequest(BaseModel):
+    message: str
+
+
+class AgentRunRequest(BaseModel):
+    max_steps: Optional[int] = None
+
+
+class WorkspaceFileRequest(BaseModel):
+    path: str
+    content: str = ""
+
+
 DEFAULT_VERIFY_MODELS = [
     "gpt-6.3-astra",
     "st/deepseek-v4.1-flash-free",
@@ -362,6 +488,27 @@ async def execute_single_task(task_id: str) -> Dict[str, Any]:
     return res
 
 
+@app.post("/v1/gateway/stream")
+async def gateway_stream(req: Dict[str, Any]):
+    messages = req.get("messages", [])
+    chain = req.get("fallback_chain", [])
+    max_tokens = int(req.get("max_tokens", 512))
+
+    async def gen():
+        async for chunk in model_gateway.chat_completion_stream(messages, chain, max_tokens=max_tokens):
+            yield json.dumps(chunk) + "\n"
+
+    return StreamingResponse(gen(), media_type="application/x-ndjson")
+
+
+@app.post("/v1/outbox/{event_id}/process")
+def process_outbox(event_id: str, status: str = "processed") -> Dict[str, Any]:
+    ok = durable_store.mark_outbox_processed(event_id, status)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Outbox event not found")
+    return {"event_id": event_id, "status": status}
+
+
 @app.post("/v1/emergency-stop")
 def set_emergency_stop(req: EmergencyStopRequest) -> Dict[str, Any]:
     STATE["emergency_stop"] = req.active
@@ -370,45 +517,47 @@ def set_emergency_stop(req: EmergencyStopRequest) -> Dict[str, Any]:
     return {"emergency_stop": STATE["emergency_stop"]}
 
 
+async def _execute_created_tasks(tasks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Execute newly delegated tasks immediately and return their outcomes.
+
+    Approval-gated tasks are not run; their blocked outcome is returned.
+    Deferred (model unavailable) outcomes are returned honestly.
+    """
+    outcomes: List[Dict[str, Any]] = []
+    for t in tasks or []:
+        tid = t.get("id")
+        if not tid:
+            continue
+        try:
+            outcome = await autonomous_os.execute_task(tid)
+        except Exception as exc:  # noqa: BLE001
+            outcome = {"task_id": tid, "status": "error", "error": str(exc)}
+        outcomes.append(outcome)
+    return outcomes
+
+
 @app.post("/v1/executive/command")
 async def executive_command(req: CommandRequest) -> Dict[str, Any]:
     if STATE["emergency_stop"]:
         raise HTTPException(status_code=423, detail="Emergency stop is active. New execution is blocked.")
-
-    task_id = str(uuid.uuid4())
-    task = {
-        "id": task_id,
-        "instruction": req.instruction,
-        "status": "queued",
-        "assigned_to": "emp-01",
-    }
-    STATE["tasks"].append(task)
-
-    result = await gateway.chat_completion(
-        messages=[
-            {"role": "system", "content": "You are the AI Executive of Aixphonic. Plan concisely."},
-            {"role": "user", "content": req.instruction},
-        ],
-        fallback_chain=EXECUTIVE_CHAIN,
-    )
-    if result.get("deferred"):
-        task["status"] = "deferred"
-        scheduler.emit("task_failed", {"task_id": task_id, "reason": "all_models_unavailable"})
-    else:
-        task["status"] = "completed"
-        task["model_used"] = result.get("_gateway_model")
-        scheduler.emit("task_completed", {"task_id": task_id, "model_used": task["model_used"]})
-
-    durable_store.save_task(
-        task_id=task_id,
-        instruction=req.instruction,
-        status=task["status"],
-        assigned_to="emp-01",
-        model_used=task.get("model_used"),
-        department="Executive",
-        source_intent="executive_command",
-    )
-    return {"task": task, "result": result}
+    # Route through CEO coordinator for reliable, content-safe replies.
+    ceo_res = await ceo.handle(req.instruction)
+    if ceo_res.intent.name == "emergency_stop":
+        durable_store.set_setting("emergency_stop", STATE["emergency_stop"])
+        durable_store.record_audit("founder", "voice_emergency_stop", "system", "active", req.instruction[:120])
+    for t in ceo_res.tasks_created:
+        durable_store.save_task(task_id=t["id"], instruction=t.get("title",""), status=t["status"], assigned_to=t.get("assigned_to") or "unassigned", department=t.get("department",""), source_intent=t.get("source_intent",""), requires_approval=bool(t.get("requires_approval", False)), depends_on=t.get("depends_on"))
+    outcomes = await _execute_created_tasks(ceo_res.tasks_created)
+    if outcomes:
+        extra = "\n".join(f"- {o.get('task_id','?')}: {o.get('status','?')}" + (f" — {o.get('error')}" if o.get('error') else "") for o in outcomes)
+        ceo_res.reply = ceo_res.reply + "\n\nExecution results:\n" + extra
+    conversations.append("founder", "founder", req.instruction, language=ceo_res.language.language, intent=ceo_res.intent.name)
+    conversations.append("founder", "ai_ceo", ceo_res.reply, language=ceo_res.reply_language, intent=ceo_res.intent.name, model_used=ceo_res.model_used)
+    for write in ceo_res.memory_writes:
+        memory.set(write["category"], write["key"], write["value"])
+    scheduler.emit("founder_instruction", {"instruction": req.instruction[:300], "intent": ceo_res.intent.name, "language": ceo_res.language.language, "session_id": "founder"})
+    task = ceo_res.tasks_created[0] if ceo_res.tasks_created else None
+    return {"task": task, "reply": ceo_res.reply, "reply_language": ceo_res.reply_language, "model_used": ceo_res.model_used, "deferred": ceo_res.deferred, "outcomes": outcomes, "result": {"reply": ceo_res.reply, "model_used": ceo_res.model_used, "deferred": ceo_res.deferred}}
 
 
 # ---------------------------------------------------------------------------
@@ -437,6 +586,12 @@ async def ceo_converse(req: ConverseRequest) -> Dict[str, Any]:
             depends_on=t.get("depends_on"),
         )
 
+    # Execute newly delegated tasks immediately (Phase 1 execution spine).
+    outcomes = await _execute_created_tasks(result.tasks_created)
+    if outcomes:
+        extra = "\n".join(f"- {o.get('task_id','?')}: {o.get('status','?')}" + (f" — {o.get('error')}" if o.get('error') else "") for o in outcomes)
+        result.reply = result.reply + "\n\nExecution results:\n" + extra
+
     conversations.append(
         req.session_id, "founder", req.instruction,
         language=result.language.language, intent=result.intent.name,
@@ -462,7 +617,7 @@ async def ceo_converse(req: ConverseRequest) -> Dict[str, Any]:
     if result.tasks_created:
         scheduler.emit("tasks_created", {"count": len(result.tasks_created), "intent": result.intent.name})
 
-    return {
+    payload = {
         "reply": result.reply,
         "reply_language": result.reply_language,
         "detected_language": result.language.language,
@@ -472,9 +627,56 @@ async def ceo_converse(req: ConverseRequest) -> Dict[str, Any]:
         "deferred": result.deferred,
         "clarification_needed": result.clarification_needed,
         "tasks_created": result.tasks_created,
+        "outcomes": outcomes,
         "brain_trace": result.brain_trace,
         "session_id": req.session_id,
     }
+    return payload
+
+
+@app.post("/v1/ceo/converse/stream")
+async def ceo_converse_stream(req: ConverseRequest):
+    """SSE stream: normalized events + chunked reply for responsive UI."""
+    async def gen():
+        run_id = str(uuid.uuid4())
+        def ev(event: str, data: Dict[str, Any]) -> str:
+            return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+        yield ev("conversation.started", {"run_id": run_id, "session_id": req.session_id})
+        yield ev("message.accepted", {"run_id": run_id})
+        try:
+            result = await ceo.handle(req.instruction)
+            if result.intent.name == "emergency_stop":
+                durable_store.set_setting("emergency_stop", STATE["emergency_stop"])
+                durable_store.record_audit("founder", "voice_emergency_stop", "system", "active", req.instruction[:120])
+            for t in result.tasks_created:
+                durable_store.save_task(task_id=t["id"], instruction=t.get("title",""), status=t["status"], assigned_to=t.get("assigned_to") or "unassigned", department=t.get("department",""), source_intent=t.get("source_intent",""), requires_approval=bool(t.get("requires_approval", False)), depends_on=t.get("depends_on"))
+            outcomes = await _execute_created_tasks(result.tasks_created)
+            if outcomes:
+                extra = "\n".join(f"- {o.get('task_id','?')}: {o.get('status','?')}" + (f" — {o.get('error')}" if o.get('error') else "") for o in outcomes)
+                result.reply = result.reply + "\n\nExecution results:\n" + extra
+            conversations.append(req.session_id, "founder", req.instruction, language=result.language.language, intent=result.intent.name)
+            conversations.append(req.session_id, "ai_ceo", result.reply, language=result.reply_language, intent=result.intent.name, model_used=result.model_used)
+            for write in result.memory_writes:
+                memory.set(write["category"], write["key"], write["value"])
+            scheduler.emit("founder_instruction", {"instruction": req.instruction[:300], "intent": result.intent.name, "language": result.language.language, "session_id": req.session_id})
+            if result.tasks_created:
+                scheduler.emit("tasks_created", {"count": len(result.tasks_created), "intent": result.intent.name})
+            yield ev("intent.detected", {"run_id": run_id, "intent": result.intent.name, "language": result.language.language})
+            reply = result.reply or ""
+            for i in range(0, len(reply), 80):
+                yield ev("response.delta", {"run_id": run_id, "delta": reply[i:i+80]})
+            payload = {
+                "run_id": run_id, "reply": result.reply, "reply_language": result.reply_language,
+                "detected_language": result.language.language, "intent": result.intent.name,
+                "intent_confidence": result.intent.confidence, "model_used": result.model_used,
+                "deferred": result.deferred, "clarification_needed": result.clarification_needed,
+                "tasks_created": result.tasks_created, "outcomes": outcomes, "brain_trace": result.brain_trace,
+                "session_id": req.session_id,
+            }
+            yield ev("response.completed", payload)
+        except Exception as exc:
+            yield ev("response.failed", {"run_id": run_id, "error": str(exc)[:300]})
+    return StreamingResponse(gen(), media_type="text/event-stream")
 
 
 @app.get("/v1/ceo/conversations/{session_id}")
@@ -651,6 +853,61 @@ def models_health() -> Dict[str, Any]:
     return gateway.health_summary()
 
 
+@app.get("/v1/models/discover")
+async def discover_models(req: DiscoverRequest) -> Dict[str, Any]:
+    try:
+        return await gateway.discover_models(req.provider)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/v1/models/freeai")
+async def freeai_models() -> Dict[str, Any]:
+    result = await gateway.discover_models("freeai")
+    return {
+        "provider": "freeai",
+        "base_url": gateway.providers.get("freeai", {}).get("base_url"),
+        "api_key_configured": bool(
+            gateway.providers.get("freeai", {}).get("api_key")
+        ),
+        "configured_models": sorted(gateway.freeai_models),
+        "discovered_models": result.get("models", []),
+        "error": result.get("error"),
+    }
+
+
+@app.get("/v1/models/chain")
+def get_model_chain() -> Dict[str, Any]:
+    return {
+        "executive": list(ceo_brains.EXECUTIVE_CHAIN),
+        "strategic": list(ceo_brains.STRATEGIC_CHAIN),
+        "freeai_models": sorted(gateway.freeai_models),
+        "freeai_configured": bool(
+            gateway.providers.get("freeai", {}).get("api_key")
+        ),
+    }
+
+
+@app.post("/v1/models/chain")
+def update_model_chain(req: ChainUpdateRequest) -> Dict[str, Any]:
+    if not req.models:
+        raise HTTPException(status_code=422, detail="models must not be empty")
+    if req.role == "executive":
+        ceo_brains.EXECUTIVE_CHAIN[:] = req.models
+        employees_module.EXECUTIVE_CHAIN[:] = req.models
+        setting_key = "model_chain_executive"
+    elif req.role == "strategic":
+        ceo_brains.STRATEGIC_CHAIN[:] = req.models
+        setting_key = "model_chain_strategic"
+    else:
+        raise HTTPException(status_code=422, detail="role must be executive or strategic")
+    durable_store.set_setting(setting_key, req.models)
+    durable_store.record_audit(
+        "founder", "update_model_chain", setting_key, "ok", json.dumps(req.models)
+    )
+    return {"role": req.role, "models": req.models, "persisted": setting_key}
+
+
 @app.post("/v1/models/provider")
 def configure_model_provider(req: ProviderUpdateRequest) -> Dict[str, Any]:
     try:
@@ -782,6 +1039,50 @@ def get_finance_ledger() -> Dict[str, Any]:
         "expenses": durable_store.load_expenses()[:20],
         "payments": durable_store.load_payments()[:20],
     }
+
+
+class RevenueTargetUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    daily_revenue_target_inr: Optional[int] = None
+    monthly_revenue_target_inr: Optional[int] = None
+    monthly_operating_budget_inr: Optional[int] = None
+    average_monthly_revenue_per_customer_inr: Optional[int] = None
+    assumed_conversion_percent: Optional[int] = None
+    required_paying_customers: Optional[int] = None
+    estimated_qualified_visitors: Optional[int] = None
+
+
+@app.get("/v1/finance/targets")
+def get_revenue_targets() -> Dict[str, Any]:
+    return build_summary(durable_store, finance_ledger).to_dict()
+
+
+@app.post("/v1/finance/targets")
+def update_revenue_targets(req: RevenueTargetUpdate) -> Dict[str, Any]:
+    changes = {key: value for key, value in req.model_dump(exclude_unset=True).items() if value is not None}
+    try:
+        merged = normalize_targets({**(durable_store.get_setting("revenue_targets") or {}), **changes})
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    durable_store.set_setting("revenue_targets", merged)
+    durable_store.record_audit(
+        "founder", "update_revenue_targets", "finance", "ok", json.dumps(merged, ensure_ascii=False)
+    )
+    return build_summary(durable_store, finance_ledger).to_dict()
+
+
+@app.post("/v1/finance/targets/act")
+def act_on_revenue_gap() -> Dict[str, Any]:
+    """Queue one internal research task when verified revenue is short.
+
+    Creates work only: no outreach, spend, or production change. The task is
+    idempotent per UTC month via the company-settings marker.
+    """
+    task = autonomous_os.ensure_revenue_corrective_action()
+    if task is None:
+        return {"created": False, "reason": "no_verified_gap_or_already_handled_this_month"}
+    return {"created": True, "task": task}
 
 
 # ---------------------------------------------------------------------------

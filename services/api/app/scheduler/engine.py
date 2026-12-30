@@ -121,15 +121,13 @@ class SchedulerEngine:
 
         async def _loop() -> None:
             while True:
-                await asyncio.sleep(tick_seconds)
                 try:
                     await self.run_due()
                 except Exception:
                     pass  # never let one bad tick kill the 24/7 loop
+                await asyncio.sleep(tick_seconds)
 
         self._loop_task = asyncio.create_task(_loop())
-        # Run due jobs immediately so a fresh process is never idle-blind.
-        await self.run_due()
 
     async def stop(self) -> None:
         if self._loop_task is not None:

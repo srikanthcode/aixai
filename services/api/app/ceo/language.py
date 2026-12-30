@@ -119,6 +119,30 @@ def local_reply(kind: str, language: str) -> str:
     return table[language]
 
 
+CLARIFICATIONS = {
+    LANG_EN: (
+        "I need one clarification before I create work: what should I focus on "
+        "first, and what does a good result look like?"
+    ),
+    LANG_TA: (
+        "ஒரு தெளிவான கேள்வி: முதலில் எதை நோக்கி வேலை செய்வது, "
+        "நல்ல விளைவு எப்படி இருக்க வேண்டும்?"
+    ),
+    LANG_MIXED: (
+        "ஒரு தெளிவான கேள்வி: முதலில் எதை focus பண்ணு, "
+        "good result எப்படி இருக்க வேண்டும்?"
+    ),
+}
+
+
+def clarification_question(language: str) -> str:
+    """Ask a concrete clarification for ambiguous input (never a model guess)."""
+    return CLARIFICATIONS.get(language, CLARIFICATIONS[LANG_EN])
+
+
+CL = clarification_question
+
+
 def reply_language(detected: str, preferred: Optional[str] = None) -> str:
     """Choose reply language: founder's stored preference wins if it is valid,
     otherwise match what the founder just used."""

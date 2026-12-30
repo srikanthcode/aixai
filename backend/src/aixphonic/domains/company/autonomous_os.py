@@ -20,10 +20,12 @@ import asyncio
 import os
 import smtplib
 import uuid
+from datetime import datetime, timezone
 from email.message import EmailMessage
 from typing import Any, Callable, Dict, List, Optional
 
 from engines.product_factory_gate import PRODUCT_STAGES, evaluate_opportunity
+from aixphonic.domains.finance.targets import build_summary
 
 
 class AutonomousCompanyEngine:
@@ -352,6 +354,17 @@ class AutonomousCompanyEngine:
             return None
         return next((e for e in self.employees if e.id == emp_id), None)
 
+    def _approved_for_task(self, task_id: str) -> bool:
+        """Deterministic approval gate: only an explicit founder approval
+        bound to this task id permits execution. The model cannot self-approve."""
+        for approval in self.store.list_approvals():
+            if approval.get("status") != "approved":
+                continue
+            payload = approval.get("payload") or {}
+            if payload.get("task_id") == task_id:
+                return True
+        return False
+
     async def execute_task(self, task_id: str) -> Dict[str, Any]:
         if self.state.get("emergency_stop"):
             return {"ok": False, "blocked": True, "reason": "emergency_stop_active"}
@@ -359,6 +372,31 @@ class AutonomousCompanyEngine:
         task = next((t for t in tasks if t.get("id") == task_id), None)
         if not task:
             return {"ok": False, "error": "task_not_found"}
+
+        # Approval gate: consequential tasks require a founder approval bound
+        # to this task id before any execution or model spend.
+        prompt = task.get("instruction") or task.get("title") or ""
+        if task.get("requires_approval") and not self._approved_for_task(task_id):
+            task["status"] = "awaiting_approval"
+            task["result_summary"] = "Execution blocked pending founder approval."
+            self.store.save_task(
+                task_id=task["id"],
+                instruction=prompt,
+                status=task["status"],
+                assigned_to=task.get("assigned_to") or "unassigned",
+                requires_approval=True,
+                department=task.get("department", ""),
+                source_intent=task.get("source_intent", ""),
+                result_summary=task["result_summary"],
+                depends_on=task.get("depends_on") or [],
+            )
+            self.emit_event("task.blocked", {"task_id": task_id, "reason": "approval_required"})
+            self.store.enqueue_outbox(
+                "task.blocked",
+                {"task_id": task_id, "reason": "approval_required"},
+                correlation_id=task_id,
+            )
+            return {"ok": False, "blocked": True, "reason": "approval_required", "task": task}
 
         # Check dependencies.
         deps = task.get("depends_on") or []
@@ -368,7 +406,9 @@ class AutonomousCompanyEngine:
                 return {"ok": False, "blocked": True, "reason": f"waiting_on_dependency:{dep_id}"}
 
         emp = self._find_employee(task.get("assigned_to"))
-        fallback_chain = emp.fallback_chain if emp else ["cheaperinference/nemotron-3.5-lightning-free"]
+        fallback_chain = getattr(emp, "fallback_chain", None) or [
+            "cheaperinference/nemotron-3.5-lightning-free"
+        ]
         if emp:
             emp.status = "working"
 
@@ -393,6 +433,11 @@ class AutonomousCompanyEngine:
                 task["status"] = "deferred"
                 task["result_summary"] = f"Deferred: all models unavailable ({len(res.get('errors', []))} attempted)."
                 self.emit_event("task_failed", {"task_id": task_id, "reason": "all_models_unavailable"})
+                self.store.enqueue_outbox(
+                    "task.deferred",
+                    {"task_id": task_id, "reason": "all_models_unavailable"},
+                    correlation_id=task_id,
+                )
             else:
                 choices = res.get("choices") or []
                 content = ((choices[0].get("message") or {}).get("content") or "").strip() if choices else ""
@@ -400,6 +445,11 @@ class AutonomousCompanyEngine:
                 task["model_used"] = res.get("_gateway_model")
                 task["result_summary"] = content[:800] if content else "Completed with empty content."
                 self.emit_event("task_completed", {"task_id": task_id, "model_used": task.get("model_used")})
+                self.store.enqueue_outbox(
+                    "task.completed",
+                    {"task_id": task_id, "model_used": task.get("model_used")},
+                    correlation_id=task_id,
+                )
 
             self.store.save_task(
                 task_id=task["id"],
@@ -418,6 +468,146 @@ class AutonomousCompanyEngine:
         finally:
             if emp:
                 emp.status = "idle"
+
+    # -- revenue-gap corrective action -------------------------------------
+    def _pick_department_employee(self, department: str) -> Optional[Any]:
+        for emp in self.employees:
+            if getattr(emp, "department", "") == department and getattr(emp, "status", "idle") == "idle":
+                return emp
+        for emp in self.employees:
+            if getattr(emp, "department", "") == department:
+                return emp
+        return None
+
+    def ensure_revenue_corrective_action(self, now: Optional[datetime] = None) -> Optional[Dict[str, Any]]:
+        """Create internal research tasks when verified revenue is short.
+
+        Up to two tasks per UTC month: an initial task and, if it completes
+        while the gap remains, one follow-up. This creates work only. It sends
+        nothing, spends nothing, and cannot approve its own consequential
+        actions. Idempotent per UTC month and emergency-stop aware.
+        """
+        if self.state.get("emergency_stop"):
+            return None
+        now = now or datetime.now(timezone.utc)
+        summary = build_summary(self.store, self.finance_ledger, now).to_dict()
+        month = summary["periods"]["this_month"]["revenue"]
+        if month["on_target"]:
+            return None
+
+        marker_key = f"rev_gap_action_{now:%Y%m}"
+        marker = self.store.get_setting(marker_key)
+        last_id = None
+        if isinstance(marker, dict):
+            count = int(marker.get("count", 0))
+            last_id = marker.get("task_id")
+        elif isinstance(marker, str) and marker:
+            # Migrate a legacy string marker by inspecting its task state.
+            legacy = next(
+                (t for t in self.store.list_tasks(limit=200) if t.get("id") == marker),
+                None,
+            )
+            if legacy and legacy.get("status") in {
+                "queued",
+                "running",
+                "blocked",
+                "awaiting_approval",
+                "deferred",
+            }:
+                self.store.set_setting(marker_key, {"task_id": marker, "count": 1})
+                return legacy
+            count, last_id = 1, marker
+        else:
+            count, last_id = 0, None
+
+        active_statuses = {"queued", "running", "blocked", "awaiting_approval"}
+        if last_id:
+            last = next(
+                (t for t in self.store.list_tasks(limit=200) if t.get("id") == last_id),
+                None,
+            )
+            if last and last.get("status") in active_statuses | {"deferred"}:
+                return last
+        if count >= 2:
+            return None
+
+        customers = summary["periods"]["this_month"]["customers"]
+        assignee = self._pick_department_employee("Sales")
+        gap = float(month["gap_inr"])
+        visitors = customers.get("qualified_visitors_needed_estimate")
+        base_id = f"task_revgap_{now:%Y%m}_{int(month['target_inr'])}"
+
+        for attempt in range(count, 2):
+            suffix = "" if attempt == 0 else f"_r{attempt}"
+            target_id = f"{base_id}{suffix}"
+            existing = next(
+                (t for t in self.store.list_tasks(limit=200) if t.get("id") == target_id),
+                None,
+            )
+            if existing and existing.get("status") in active_statuses:
+                self.store.set_setting(
+                    marker_key, {"task_id": target_id, "count": attempt + 1}
+                )
+                return existing
+            if existing and existing.get("status") in {"completed", "failed"}:
+                self.store.set_setting(
+                    marker_key, {"task_id": target_id, "count": attempt + 1}
+                )
+                continue
+            if existing and existing.get("status") == "deferred":
+                self.store.set_setting(
+                    marker_key, {"task_id": target_id, "count": attempt}
+                )
+                return existing
+
+            instruction = (
+                f"Close a verified revenue gap of INR {gap:,.2f} against the "
+                f"INR {float(month['target_inr']):,.2f} monthly target. Research legitimate "
+                "customer-acquisition and conversion opportunities only. Use approved/public "
+                "sources, record source URLs, qualification criteria, and one measurable experiment. "
+                f"Customer math estimate: {customers['customer_gap_estimate']} additional paying "
+                f"customers needed; about {visitors} qualified visitors at the assumed "
+                f"{customers['assumed_conversion_percent']}% conversion. "
+                "Do not invent leads, customers, or revenue. Do not send outreach, spend money, "
+                "or change production without a separate approved action. Return a structured "
+                "report with sources, risks, and the highest-impact experiment."
+            )
+            self.store.save_task(
+                task_id=target_id,
+                instruction=instruction,
+                status="queued",
+                assigned_to=assignee.id if assignee else "unassigned",
+                requires_approval=False,
+                department="Sales",
+                source_intent="revenue_gap",
+            )
+            task = {
+                "id": target_id,
+                "instruction": instruction,
+                "title": f"Close verified revenue gap: INR {gap:,.2f}",
+                "status": "queued",
+                "assigned_to": assignee.id if assignee else "unassigned",
+                "assigned_to_name": assignee.name if assignee else "unassigned",
+                "department": "Sales",
+                "source_intent": "revenue_gap",
+                "requires_approval": False,
+            }
+            self.state.setdefault("tasks", []).append(task)
+            self.store.set_setting(marker_key, {"task_id": target_id, "count": attempt + 1})
+            self.emit_event(
+                "revenue_gap.task_created",
+                {"task_id": target_id, "gap_inr": gap, "target_inr": month["target_inr"]},
+            )
+            self.store.record_audit(
+                "ai_ceo",
+                "create_revenue_gap_task",
+                target_id,
+                "queued",
+                f"gap={gap:,.2f} attempt={attempt + 1}",
+            )
+            return task
+
+        return None
 
     # -- full 24/7 autonomous cycle ----------------------------------------
     async def run_autonomous_cycle(self, trigger: str = "manual") -> Dict[str, Any]:
@@ -440,6 +630,7 @@ class AutonomousCompanyEngine:
             "lead_count": len(leads),
         }
         analysis = self.strategic_brain.analyze_snapshot(snapshot)
+        corrective_task = self.ensure_revenue_corrective_action()
 
         executed_tasks: List[Dict[str, Any]] = []
         if policy["autonomous_internal"]:
@@ -465,6 +656,7 @@ class AutonomousCompanyEngine:
             "trigger": trigger,
             "policy": policy,
             "analysis": analysis,
+            "corrective_task": corrective_task,
             "tasks_attempted": executed_tasks,
             "products_advanced": advanced_products,
             "finance": self.finance_ledger.summary(),

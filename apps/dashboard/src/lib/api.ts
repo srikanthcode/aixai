@@ -1,8 +1,20 @@
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
+async function parseError(res: Response): Promise<Error> {
+  let detail = `${res.status}`;
+  try {
+    const data = await res.json();
+    if (typeof data?.detail === "string") detail = data.detail;
+    else if (data?.detail) detail = JSON.stringify(data.detail);
+  } catch {
+    // keep status only
+  }
+  return new Error(`API error ${detail}`);
+}
+
 export async function apiGet<T>(path: string): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, { cache: "no-store" });
-  if (!res.ok) throw new Error(`API error ${res.status}`);
+  if (!res.ok) throw await parseError(res);
   return res.json();
 }
 
@@ -12,6 +24,6 @@ export async function apiPost<T>(path: string, body: unknown): Promise<T> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`API error ${res.status}`);
+  if (!res.ok) throw await parseError(res);
   return res.json();
 }

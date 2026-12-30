@@ -17,6 +17,7 @@ from .intent import INTENT_REVENUE, INTENT_STATUS_REPORT, Intent, detect_intent
 from .language import (
     LANG_EN,
     LanguageAnalysis,
+    CL,
     detect_language,
     local_reply,
     reply_language,
@@ -134,24 +135,43 @@ class CommunicationBrain:
             system += f"\n\nApproved founder preferences: {prefs}"
         system += f"\n\nCurrent verified company snapshot: {company_snapshot}"
 
+        messages = [
+            {"role": "system", "content": system},
+            {"role": "user", "content": instruction},
+        ]
         result = await self.gateway.chat_completion(
-            messages=[
-                {"role": "system", "content": system},
-                {"role": "user", "content": instruction},
-            ],
+            messages=messages,
             fallback_chain=EXECUTIVE_CHAIN,
             max_tokens=700,
         )
-        if result.get("deferred"):
+        if not result or result.get("deferred"):
             return local_reply("model_unavailable", reply_lang), None, True
 
-        content = ""
-        choices = result.get("choices") or []
-        if choices:
-            content = (choices[0].get("message") or {}).get("content") or ""
-        if not content.strip():
+        def _extract(res):
+            choices = res.get("choices") or []
+            if not choices:
+                return ""
+            msg = choices[0].get("message") or {}
+            content = msg.get("content") or ""
+            if isinstance(content, list):
+                content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
+            return str(content).strip()
+
+        content = _extract(result)
+        # Some models return tool_calls/null content; retry once asking for plain text.
+        if not content:
+            retry = await self.gateway.chat_completion(
+                messages=messages + [{"role": "user", "content": "Reply in plain text only. Do not call tools."}],
+                fallback_chain=EXECUTIVE_CHAIN,
+                max_tokens=500,
+            )
+            if not retry.get("deferred"):
+                content = _extract(retry)
+                if content:
+                    result = retry
+        if not content:
             return local_reply("model_unavailable", reply_lang), None, True
-        return content.strip(), result.get("_gateway_model"), False
+        return content, result.get("_gateway_model"), False
 
     @staticmethod
     def _status_reply(snapshot: Dict[str, Any], language: str) -> str:
@@ -259,7 +279,7 @@ class StrategicBrain:
             fallback_chain=STRATEGIC_CHAIN,
             max_tokens=600,
         )
-        if result.get("deferred"):
+        if not result or result.get("deferred"):
             # Deterministic fallback plan built from real findings.
             lines = analysis["findings"] + analysis["opportunities"]
             if not lines:
@@ -294,6 +314,10 @@ class ExecutionBrain:
             ("Engineering", "Generate PRD for: {topic}"),
             ("Engineering", "Implement approved scope via OpenCode: {topic}"),
             ("Engineering", "Run automated tests and independent review: {topic}"),
+        ],
+        "plan": [
+            ("Research & Product", "Gather context and constraints for: {topic}"),
+            ("Engineering", "Draft execution plan and acceptance criteria for: {topic}"),
         ],
         "deploy": [
             ("Engineering", "Build verification for: {topic}"),
@@ -465,17 +489,14 @@ class BrainCoordinator:
 
         # --- Brain A: reply ----------------------------------------------
         if intent.name == "unknown":
-            result.reply = (
-                "I could not determine the objective. Are you asking for research, "
-                "a product build, a revenue report, marketing, or a status update?"
-            )
-            if language.is_tamil:
-                result.reply = (
-                    "எந்த நோக்கம் என்று புரியவில்லை. Research, product build, "
-                    "revenue report, marketing, அல்லது status update — எதை கேட்கிறீர்கள்?"
-                )
+            # Ambiguous input must never be answered with a deferred generic
+            # error. Ask a concrete clarification in the founder's language,
+            # even when every provider is unavailable.
+            result.reply = CL(result.reply_language)
+            result.model_used = None
+            result.deferred = False
             result.clarification_needed = True
-            trace.append("A: clarification requested")
+            trace.append("A: clarification requested (deterministic)")
             result.brain_trace = trace
             return result
 
@@ -485,6 +506,14 @@ class BrainCoordinator:
         result.reply = reply
         result.model_used = model_used
         result.deferred = deferred
+        if deferred:
+            # A task created without a reachable provider must not be reported
+            # as executed. Downgrade every task in this run to deferred.
+            for task in result.tasks_created:
+                task["status"] = "deferred"
+            for task in self.state.get("tasks", []):
+                if task.get("id") in {t["id"] for t in result.tasks_created}:
+                    task["status"] = "deferred"
         trace.append(f"A: replied via {model_used or 'deterministic fallback'}")
         result.brain_trace = trace
         return result

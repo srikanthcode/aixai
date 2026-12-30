@@ -1,0 +1,97 @@
+capabilities:
+  - id: browser_semantic_control
+    name: Semantic Browser Control
+    category: browser
+    description: Playwright semantic DOM targeting and verification.
+    implementation_status: implemented
+    preferred_adapter: browser_driver
+    requires_vision: false
+    risk: medium
+  - id: visual_desktop_control
+    name: Visual Desktop Control
+    category: desktop
+    description: Screenshot + accessibility driven desktop control.
+    implementation_status: implemented
+    preferred_adapter: desktop_driver
+    requires_vision: true
+    risk: high
+  - id: terminal_execution
+    name: Terminal Execution
+    category: terminal
+    description: Allowlisted argument-based command execution.
+    implementation_status: implemented
+    preferred_adapter: terminal_executor
+    requires_vision: false
+    risk: high
+  - id: filesystem_scoped
+    name: Scoped Filesystem
+    category: filesystem
+    description: Workspace-confined file read/write.
+    implementation_status: implemented
+    preferred_adapter: scoped_filesystem
+    requires_vision: false
+    risk: medium
+  - id: mcp_tool_bridge
+    name: MCP Tool Bridge
+    category: tools
+    description: Unified MCP-compatible tool execution.
+    implementation_status: implemented
+    preferred_adapter: mcp_bridge
+    requires_vision: false
+    risk: medium
+  - id: acp_agent_runtime
+    name: ACP Agent Runtime
+    category: agents
+    description: ACP session lifecycle and streaming.
+    implementation_status: implemented
+    preferred_adapter: acp_runtime
+    requires_vision: false
+    risk: medium
+  - id: skill_recording
+    name: Skill Recording
+    category: learning
+    description: Record and replay teach-a-task skills.
+    implementation_status: implemented
+    preferred_adapter: skill_engine
+    requires_vision: false
+    risk: medium
+  - id: human_takeover
+    name: Human Takeover
+    category: control
+    description: Exclusive human control with checkpoint resume.
+    implementation_status: implemented
+    preferred_adapter: takeover_manager
+    requires_vision: false
+    risk: low
+  - id: device_pairing
+    name: Device Pairing
+    category: devices
+    description: Secure worker pairing and revocation.
+    implementation_status: implemented
+    preferred_adapter: device_manager
+    requires_vision: false
+    risk: high
+  - id: worker_routing
+    name: Worker Routing
+    category: runtime
+    description: Route tasks to local/cloud workers by capability.
+    implementation_status: implemented
+    preferred_adapter: worker_manager
+    requires_vision: false
+    risk: medium
+  - id: memory_layers
+    name: Layered Memory
+    category: memory
+    description: Founder/company/employee memory with provenance.
+    implementation_status: implemented
+    preferred_adapter: memory_store
+    requires_vision: false
+    risk: medium
+  - id: approvals_policy
+    name: Approvals and Policy
+    category: security
+    description: Deterministic permission and approval enforcement.
+    implementation_status: implemented
+    preferred_adapter: autonomy_enforcer
+    requires_vision: false
+    risk: critical

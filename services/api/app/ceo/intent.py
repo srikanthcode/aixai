@@ -22,6 +22,7 @@ INTENT_CUSTOMER_ACQUISITION = "customer_acquisition"
 INTENT_MARKETING = "marketing"
 INTENT_EMERGENCY_STOP = "emergency_stop"
 INTENT_MEMORY = "memory_update"               # store/correct a preference
+INTENT_PLAN = "plan"                        # internal planning, no external side effects
 INTENT_UNKNOWN = "unknown"
 
 # Multilingual keyword tables (English + Tamil + Tanglish transliterations).
@@ -37,6 +38,10 @@ _KEYWORDS: dict[str, List[str]] = {
         "new product", "prototype", "generate the application",
         "உருவாக்கு", "உருவாக்கணும்", "பில்டு", "செய்யு",
         "build பண்ணு", "app உருவாக்கு",
+    ],
+    INTENT_PLAN: [
+        "plan", "prepare a plan", "draft a plan", "outline a plan", "execution plan",
+        "à®¨à®¿à®²à¯ˆà®®à¯ˆ à®šà¯†à®¯à¯à®¯à¯",
     ],
     INTENT_DEPLOY: [
         "deploy", "publish", "release", "push to production", "preview link",
@@ -89,6 +94,7 @@ _PRIORITY = {
     INTENT_MEMORY: 90,
     INTENT_REVENUE: 60,
     INTENT_BUILD: 55,
+    INTENT_PLAN: 53,
     INTENT_DEPLOY: 54,
     INTENT_CUSTOMER_ACQUISITION: 50,
     INTENT_MARKETING: 45,

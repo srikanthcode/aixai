@@ -138,6 +138,18 @@
           <h3>22 AI Employees Directory</h3>
           <table><thead><tr><th>ID</th><th>Role</th><th>Department</th><th>Primary Model</th><th>Status</th></tr></thead><tbody id="empRows"></tbody></table>
         </div>
+        <div class="card" style="margin-top:12px;">
+          <h3>Talk to an AI Employee (Human-like Chat · Tamil / English / Mixed)</h3>
+          <div class="row">
+            <select id="empSelect" onchange="loadEmpProfile()"></select>
+            <span id="empProfile" style="font-size:12px;color:var(--muted);"></span>
+          </div>
+          <div id="empChatLog" style="max-height:240px;overflow:auto;border:1px solid var(--border);border-radius:8px;padding:10px;margin:8px 0;font-size:12px;white-space:pre-wrap;">Select an employee and say hello.</div>
+          <div class="row">
+            <input id="empMsg" placeholder="Talk to your employee or assign work (e.g. Build a landing page)" style="flex:1;" onkeydown="if(event.key==='Enter')sendEmpChat()" />
+            <button class="primary" onclick="sendEmpChat()">Send</button>
+          </div>
+        </div>
       </section>
 
       <!-- PRODUCT FACTORY -->
@@ -238,6 +250,7 @@
             <input id="cuUrl" placeholder="Approved URL (https://example.com)" value="https://example.com" />
             <div class="row">
               <button class="primary" onclick="startCuSession()">Start Session</button>
+              <button class="ok" onclick="startCuRun()">Start &amp; Run Objective</button>
               <button class="ghost" onclick="refreshCu()">Refresh</button>
             </div>
             <pre id="cuOut">No active session.</pre>
@@ -358,6 +371,11 @@
         document.getElementById("empRows").innerHTML = emps.map(e =>
           `<tr><td>${esc(e.id)}</td><td>${esc(e.name)}</td><td>${esc(e.department)}</td><td>${esc(e.primary_model)}</td><td><span class="tag">${esc(e.status)}</span></td></tr>`
         ).join("");
+        const empSel = document.getElementById("empSelect");
+        if (empSel && !empSel.options.length) {
+          empSel.innerHTML = emps.map(e => `<option value="${esc(e.id)}">${esc(e.id)} — ${esc(e.name)}</option>`).join("");
+          loadEmpProfile();
+        }
 
         document.getElementById("prodRows").innerHTML = prods.map(p =>
           `<tr><td><b>${esc(p.name)}</b><br><small>${esc(p.target_customer)}</small></td><td>${p.opportunity_score}</td><td><span class="tag">${esc(p.stage)}</span></td><td>build:${p.build_verified} tests:${p.tests_passed}</td><td class="row"><button class="ghost" onclick="verifyBuild('${p.id}')">Pass QA Gate</button><button class="primary" onclick="advProd('${p.id}')">Advance</button></td></tr>`
@@ -376,7 +394,7 @@
         document.getElementById("workerStatus").textContent = JSON.stringify(wstat, null, 2);
 
         document.getElementById("cuRows").innerHTML = cu.map(s =>
-          `<tr><td><b>${esc(s.session_id)}</b><br><small>${esc(s.objective)}</small></td><td><span class="tag">${esc(s.state)}</span></td><td>${s.steps_executed}</td><td class="row"><button class="ghost" onclick="cuAct('${s.session_id}','takeover')">Takeover</button><button class="ok" onclick="cuAct('${s.session_id}','return-control')">Return AI</button><button class="primary" onclick="cuAct('${s.session_id}','playwright-smoke')">Chromium Test</button></td></tr>`
+          `<tr><td><b>${esc(s.session_id)}</b><br><small>${esc(s.objective)}</small></td><td><span class="tag">${esc(s.state)}</span></td><td>${s.steps_executed}</td><td class="row"><button class="primary" onclick="cuAct('${s.session_id}','run')">Run AI</button><button class="ghost" onclick="cuAct('${s.session_id}','takeover')">Takeover</button><button class="ok" onclick="cuAct('${s.session_id}','return-control')">Return AI</button><button class="ghost" onclick="cuAct('${s.session_id}','playwright-smoke')">Chromium Test</button></td></tr>`
         ).join("") || "<tr><td colspan='4'>No computer sessions yet.</td></tr>";
 
         document.getElementById("jobRows").innerHTML = sched.jobs.map(j =>
@@ -401,11 +419,42 @@
     async function addExpense() { const r = await api("/v1/finance/expense", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ category:expCat.value||"ops", description:expDesc.value||"Expense", amount_inr:expAmt.value||"0" }) }); ledgerOut.textContent = JSON.stringify(r, null, 2); refreshAll(); }
 
     async function sendCeo() {
-      const r = await api("/v1/ceo/converse", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ instruction:ceoInput.value, session_id:"founder" }) });
-      ceoOut.textContent = JSON.stringify(r, null, 2);
-      if (ttsToggle.checked && window.speechSynthesis && r.reply) {
-        const u = new SpeechSynthesisUtterance(r.reply);
-        u.lang = r.reply_language === "ta" ? "ta-IN" : "en-US";
+      const msg = ceoInput.value;
+      ceoOut.textContent = "Thinking...";
+      let finalPayload = null;
+      try {
+        const resp = await fetch(`${API}/v1/ceo/converse/stream`, {
+          method:"POST", headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({ instruction:msg, session_id:"founder" })
+        });
+        if (!resp.ok || !resp.body) throw new Error("stream_unavailable");
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = "", text = "";
+        while (true) {
+          const {value, done} = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, {stream:true});
+          const parts = buf.split("\n\n"); buf = parts.pop() || "";
+          for (const part of parts) {
+            const lines = part.split("\n");
+            const ev = (lines.find(l=>l.startsWith("event:"))||"").replace("event:","").trim();
+            const dataLine = (lines.find(l=>l.startsWith("data:"))||"").slice(5).trim();
+            if (!dataLine) continue;
+            let data; try { data = JSON.parse(dataLine); } catch { continue; }
+            if (ev === "response.delta") { text += data.delta || ""; ceoOut.textContent = text; }
+            if (ev === "response.completed") { finalPayload = data; ceoOut.textContent = JSON.stringify(data, null, 2); }
+            if (ev === "response.failed") { ceoOut.textContent = "Error: " + (data.error || "unknown"); }
+          }
+        }
+        if (!finalPayload && text) finalPayload = {reply:text, reply_language:"en"};
+      } catch (e) {
+        const r = await api("/v1/ceo/converse", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ instruction:msg, session_id:"founder" }) });
+        finalPayload = r; ceoOut.textContent = JSON.stringify(r, null, 2);
+      }
+      if (ttsToggle.checked && window.speechSynthesis && finalPayload && finalPayload.reply) {
+        const u = new SpeechSynthesisUtterance(finalPayload.reply);
+        u.lang = finalPayload.reply_language === "ta" ? "ta-IN" : "en-US";
         window.speechSynthesis.speak(u);
       }
       refreshAll();
@@ -444,7 +493,37 @@
       cuOut.textContent = JSON.stringify(s, null, 2); refreshAll();
     }
     async function refreshCu() { cuOut.textContent = JSON.stringify(await api("/v1/computer-use/sessions"), null, 2); refreshAll(); }
+    async function startCuRun() {
+      try {
+        const s = await api("/v1/computer-use/sessions", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ owner_employee:"emp-03", objective:cuObj.value || "Inspect site", max_steps:8 }) });
+        if (cuUrl.value) await api(`/v1/computer-use/sessions/${s.session_id}/action`, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ action:"browser.navigate", url:cuUrl.value }) });
+        cuOut.textContent = "Running closed-loop agent...";
+        const r = await api(`/v1/computer-use/sessions/${s.session_id}/run`, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ max_steps:8 }) });
+        cuOut.textContent = JSON.stringify(r, null, 2);
+        refreshAll();
+      } catch (e) { cuOut.textContent = "Error: " + e.message; }
+    }
     async function cuAct(id, act) { const r = await api(`/v1/computer-use/sessions/${id}/${act}`, { method:"POST" }); cuOut.textContent = JSON.stringify(r, null, 2); refreshAll(); }
+
+    async function loadEmpProfile() {
+      const id = empSelect.value; if (!id) return;
+      try {
+        const p = await api(`/v1/employees/${id}/profile`);
+        empProfile.textContent = `${p.role} · ${p.department} · ${p.model}`;
+        empChatLog.innerHTML = `<div><b>${esc(p.name)}:</b> ${esc(p.greeting)}</div>`;
+      } catch (e) { empProfile.textContent = "Profile unavailable"; }
+    }
+    async function sendEmpChat() {
+      const id = empSelect.value; const msg = empMsg.value.trim(); if (!id || !msg) return;
+      empMsg.value = "";
+      empChatLog.innerHTML += `<div style="margin:6px 0;"><b>Founder:</b> ${esc(msg)}</div>`;
+      try {
+        const r = await api(`/v1/employees/${id}/chat`, { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ message: msg }) });
+        const meta = r.action_taken ? ` [task ${String(r.task_id || "").slice(0, 8)}]` : "";
+        empChatLog.innerHTML += `<div style="margin:6px 0;"><b>${esc(r.name || id)}:</b> ${esc(r.reply)}${esc(meta)}</div>`;
+        empChatLog.scrollTop = empChatLog.scrollHeight;
+      } catch (e) { empChatLog.innerHTML += `<div style="color:#f87171;">Error: ${esc(e.message)}</div>`; }
+    }
 
     async function runOpenCode() { ocOut.textContent = "Running..."; const r = await api("/v1/worker/opencode", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ prompt:ocPrompt.value }) }); ocOut.textContent = JSON.stringify(r, null, 2); }
     async function runJob(name) { await api(`/v1/scheduler/run/${name}`, { method:"POST" }); refreshAll(); }

@@ -56,11 +56,32 @@ def test_razorpay_webhook_signature_and_idempotency():
 
 
 def test_all_models_unavailable_defers_task():
-    resp = client.post("/v1/executive/command", json={"instruction": "Plan Q1"})
+    async def _defer(*args, **kwargs):
+        return {"deferred": True, "reason": "all_models_unavailable", "errors": [{"error": "missing_api_key"}]}
+
+    original = app.routes  # no-op anchor
+    from app import main as m
+    old = m.gateway.chat_completion
+    m.gateway.chat_completion = _defer  # type: ignore[assignment]
+    try:
+        resp = client.post("/v1/executive/command", json={"instruction": "Plan Q1"})
+    finally:
+        m.gateway.chat_completion = old  # type: ignore[assignment]
     assert resp.status_code == 200
     data = resp.json()
     assert data["task"]["status"] == "deferred"
     assert data["result"]["deferred"] is True
+
+
+def test_ceo_converse_stream_returns_sse_events():
+    with client.stream("POST", "/v1/ceo/converse/stream", json={"instruction": "company status", "session_id": "founder"}) as resp:
+        assert resp.status_code == 200
+        assert "text/event-stream" in resp.headers.get("content-type", "")
+        body = "".join(resp.iter_text())
+    assert "event: conversation.started" in body
+    assert "event: response.delta" in body
+    assert "event: response.completed" in body
+    assert '"reply":' in body
 
 
 def test_root_dashboard_and_models_and_memory():

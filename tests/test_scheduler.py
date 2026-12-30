@@ -113,7 +113,10 @@ def test_model_health_check_reports_configured_providers():
                        snapshot_fn=lambda: {}, strategic_analyzer=None)
     result = jobs.model_health_check()
     assert set(result["providers"].keys()) == {
-        "astra_gateway", "supertoken", "fallback_gateway"
+        "astra_gateway",
+        "supertoken",
+        "fallback_gateway",
+        "freeai",
     }
     assert result["all_providers_configured"] is False  # no keys in test env
     assert isinstance(result["open_circuits"], list)
@@ -208,7 +211,10 @@ def test_payment_webhook_emits_payment_received_event():
     import hmac
     import json as _json
 
-    payload = _json.dumps({"event_id": "evt_sched_1", "amount_inr": 750.0}).encode()
+    import uuid as _uuid
+
+    event_id = f"evt_sched_{_uuid.uuid4().hex}"
+    payload = _json.dumps({"event_id": event_id, "amount_inr": 750.0}).encode()
     sig = hmac.new(b"test_secret", payload, hashlib.sha256).hexdigest()
     before = client.get("/v1/scheduler").json()["event_count"]
     client.post("/v1/webhooks/razorpay", content=payload,

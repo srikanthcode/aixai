@@ -42,11 +42,19 @@ def test_missing_api_key_reports_blocked_not_pass():
 
 
 def test_all_models_block_cleanly_without_credentials():
-    results = []
-    for model in ["gpt-6.3-astra", "st/deepseek-v4.1-flash-free",
-                  "cheaperinference/nemotron-3.5-lightning-free"]:
-        for test in CAPABILITY_TESTS:
-            results.append(run(capability_verifier.run_test(model, test)))
+    from app.main import capability_verifier as cv
+    saved = {k: v.get("api_key") for k, v in cv.gateway.providers.items()}
+    for v in cv.gateway.providers.values():
+        v["api_key"] = ""
+    try:
+        results = []
+        for model in ["gpt-6.3-astra", "st/deepseek-v4.1-flash-free",
+                      "cheaperinference/nemotron-3.5-lightning-free"]:
+            for test in CAPABILITY_TESTS:
+                results.append(run(cv.run_test(model, test)))
+    finally:
+        for k, v in saved.items():
+            cv.gateway.providers[k]["api_key"] = v
     assert all(r.status == STATUS_BLOCKED for r in results)
     assert not any(r.status == STATUS_PASS for r in results)
 

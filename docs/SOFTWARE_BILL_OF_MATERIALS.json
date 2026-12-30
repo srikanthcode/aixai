@@ -1,0 +1,21 @@
+{
+  "schema": "aixphonic-sbom/1.0",
+  "note": "Upstream repos audited in isolated workspace. No upstream code or assets vendored; Aixphonic components are independently authored.",
+  "components": [
+    {"name":"AppuBot","url":"https://github.com/sarthakguptadev/AppuBot","commit":"7ed107c0f944f9d3ca734876c7d04164e43c83d1","license":"Apache-2.0","usage":"independent-pattern","vendored":false},
+    {"name":"OpenClaw","url":"https://github.com/openclaw/openclaw","commit":"2add5b62718d30ad7f79839d47e0833869d3f15e","license":"MIT","usage":"independent-pattern","vendored":false},
+    {"name":"Hermes Agent","url":"https://github.com/NousResearch/hermes-agent","commit":"8b3b8e95cfc35085093a616f5f696a86ec2b8512","license":"MIT","usage":"independent-pattern","vendored":false},
+    {"name":"Bytebot","url":"https://github.com/bytebot-ai/bytebot","commit":"3d37894ce07ef8d8b40adc7fd309ad96c2a71313","license":"Apache-2.0","usage":"adapter-interface","vendored":false},
+    {"name":"Agent S","url":"https://github.com/simular-ai/Agent-S","commit":"2398522ca3d4f321da241a9f67781d63587283b1","license":"Apache-2.0","usage":"adapter-interface","vendored":false},
+    {"name":"Microsoft UFO","url":"https://github.com/microsoft/UFO","commit":"eae3c0a8d168c47cb10df0652e293e092eda1078","license":"MIT","usage":"independent-pattern","vendored":false},
+    {"name":"Cua","url":"https://github.com/trycua/cua","commit":"6071186cf2141a48ffdfee2b1b0aa23505564aaa","license":"MIT","usage":"adapter-interface","vendored":false},
+    {"name":"Browser Use","url":"https://github.com/browser-use/browser-use","commit":"fb2d8d0d31b2ad1203c291c9f304a53e833d360f","license":"MIT","usage":"existing-playwright-pattern","vendored":false},
+    {"name":"OpenAdapt","url":"https://github.com/OpenAdaptAI/OpenAdapt","commit":"0ebff6e8a19b9c1110fb0e516fd85c8585d64ea7","license":"MIT","usage":"independent-pattern","vendored":false},
+    {"name":"OpenHands","url":"https://github.com/OpenHands/OpenHands","commit":"0451ea0a9d616bdd23297fc439e4b4eed999dc8a","license":"MIT","usage":"alternative-adapter","vendored":false}
+  ],
+  "direct_dependencies": [
+    {"name":"fastapi","license":"MIT"},{"name":"pydantic","license":"MIT"},{"name":"httpx","license":"BSD-3-Clause"},
+    {"name":"PyYAML","license":"MIT"},{"name":"cryptography","license":"Apache-2.0 OR BSD-3-Clause"},
+    {"name":"playwright","license":"Apache-2.0"},{"name":"pytest","license":"MIT"},{"name":"pyautogui","license":"BSD-3-Clause"}
+  ]
+}

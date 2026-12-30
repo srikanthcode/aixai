@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
+from contextlib import contextmanager
 from typing import Any, Dict, List, Optional
 
 
@@ -25,8 +26,14 @@ class DurableStore:
         self.db_path = db_path
         self._init_schema()
 
-    def _connect(self) -> sqlite3.Connection:
-        return sqlite3.connect(self.db_path)
+    @contextmanager
+    def _connect(self):
+        conn = sqlite3.connect(self.db_path)
+        try:
+            yield conn
+            conn.commit()
+        finally:
+            conn.close()
 
     def _init_schema(self) -> None:
         with self._connect() as conn:
@@ -259,6 +266,14 @@ class DurableStore:
             )
         return event_id
 
+    def mark_outbox_processed(self, event_id: str, status: str = "processed") -> bool:
+        with self._connect() as conn:
+            cur = conn.execute(
+                "UPDATE outbox_events SET status = ? WHERE event_id = ?",
+                (status, event_id),
+            )
+            return cur.rowcount > 0
+
     def list_outbox(self, limit: int = 100) -> List[Dict[str, Any]]:
         with self._connect() as conn:
             rows = conn.execute(
@@ -346,13 +361,31 @@ class DurableStore:
             return cur.rowcount > 0
 
     # -- payments & expenses -----------------------------------------------
-    def record_payment(self, event_id: str, amount_paise: int, raw_payload: Dict[str, Any]) -> bool:
+    def record_payment(
+        self,
+        event_id: str,
+        amount_paise: int,
+        raw_payload: Dict[str, Any],
+        verified_at: Optional[str] = None,
+    ) -> bool:
         with self._connect() as conn:
             try:
-                conn.execute(
-                    "INSERT INTO payments (event_id, amount_paise, raw_payload) VALUES (?, ?, ?)",
-                    (event_id, amount_paise, json.dumps(raw_payload, ensure_ascii=False)),
-                )
+                if verified_at is None:
+                    conn.execute(
+                        "INSERT INTO payments (event_id, amount_paise, raw_payload) VALUES (?, ?, ?)",
+                        (event_id, amount_paise, json.dumps(raw_payload, ensure_ascii=False)),
+                    )
+                else:
+                    conn.execute(
+                        "INSERT INTO payments (event_id, amount_paise, raw_payload, verified_at) "
+                        "VALUES (?, ?, ?, ?)",
+                        (
+                            event_id,
+                            amount_paise,
+                            json.dumps(raw_payload, ensure_ascii=False),
+                            verified_at,
+                        ),
+                    )
                 return True
             except sqlite3.IntegrityError:
                 return False
@@ -362,13 +395,26 @@ class DurableStore:
             rows = conn.execute("SELECT event_id, amount_paise, currency, verified_at FROM payments ORDER BY verified_at DESC").fetchall()
         return [{"event_id": r[0], "amount_paise": r[1], "currency": r[2], "verified_at": r[3]} for r in rows]
 
-    def record_expense(self, category: str, description: str, amount_paise: int) -> str:
+    def record_expense(
+        self,
+        category: str,
+        description: str,
+        amount_paise: int,
+        created_at: Optional[str] = None,
+    ) -> str:
         exp_id = f"exp_{uuid.uuid4().hex[:10]}"
         with self._connect() as conn:
-            conn.execute(
-                "INSERT INTO expenses (id, category, description, amount_paise) VALUES (?, ?, ?, ?)",
-                (exp_id, category, description, amount_paise),
-            )
+            if created_at is None:
+                conn.execute(
+                    "INSERT INTO expenses (id, category, description, amount_paise) VALUES (?, ?, ?, ?)",
+                    (exp_id, category, description, amount_paise),
+                )
+            else:
+                conn.execute(
+                    "INSERT INTO expenses (id, category, description, amount_paise, created_at) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    (exp_id, category, description, amount_paise, created_at),
+                )
         return exp_id
 
     def load_expenses(self) -> List[Dict[str, Any]]:

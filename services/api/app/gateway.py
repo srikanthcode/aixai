@@ -81,6 +81,7 @@ class ModelGateway:
         self.request_timeout = request_timeout
         self.metrics: Dict[str, Dict[str, Any]] = {}
         self.providers: Dict[str, Dict[str, str]] = {}
+        self.freeai_models = set()
         self.reload_from_env()
 
     def reload_from_env(self) -> None:
@@ -95,8 +96,17 @@ class ModelGateway:
             },
             "fallback_gateway": {
                 "base_url": os.getenv("FALLBACK_BASE_URL", "https://www.freeai.com/api/v1").rstrip("/"),
-                "api_key": os.getenv("FALLBACK_API_KEY", ""),
+                "api_key": os.getenv("FALLBACK_API_KEY") or os.getenv("FREEAI_API_KEY", ""),
             },
+            "freeai": {
+                "base_url": os.getenv("FREEAI_BASE_URL", "https://www.freeai.com/api/v1").rstrip("/"),
+                "api_key": os.getenv("FREEAI_API_KEY") or os.getenv("FALLBACK_API_KEY", ""),
+            },
+        }
+        self.freeai_models = {
+            item.strip()
+            for item in os.getenv("FREEAI_MODELS", "").split(",")
+            if item.strip()
         }
 
     def update_provider(self, provider_name: str, base_url: Optional[str] = None, api_key: Optional[str] = None) -> Dict[str, Any]:
@@ -118,7 +128,69 @@ class ModelGateway:
             return "astra_gateway"
         if model_id.startswith("st/"):
             return "supertoken"
+        if model_id in self.freeai_models or model_id.startswith("freeai/"):
+            return "freeai"
         return "fallback_gateway"
+
+    async def discover_models(self, provider_name: str) -> Dict[str, Any]:
+        """List models from an OpenAI-compatible /models endpoint."""
+        provider = self.providers.get(provider_name)
+        if provider is None:
+            raise ValueError(f"Unknown provider: {provider_name}")
+        base = provider["base_url"].rstrip("/")
+        if not provider["api_key"]:
+            return {
+                "provider": provider_name,
+                "base_url": base,
+                "api_key_configured": False,
+                "models": [],
+                "error": "missing_api_key",
+            }
+        try:
+            async with httpx.AsyncClient(timeout=self.request_timeout) as client:
+                resp = await client.get(
+                    f"{base}/models",
+                    headers={"Authorization": f"Bearer {provider['api_key']}"},
+                )
+        except Exception as exc:  # noqa: BLE001
+            return {
+                "provider": provider_name,
+                "base_url": base,
+                "api_key_configured": True,
+                "models": [],
+                "error": f"request_failed: {exc}",
+            }
+        if resp.status_code >= 400:
+            return {
+                "provider": provider_name,
+                "base_url": base,
+                "api_key_configured": True,
+                "status_code": resp.status_code,
+                "models": [],
+                "error": resp.text[:500],
+            }
+        try:
+            payload = resp.json()
+        except ValueError:
+            return {
+                "provider": provider_name,
+                "base_url": base,
+                "api_key_configured": True,
+                "models": [],
+                "error": "invalid_json",
+            }
+        items = payload.get("data") if isinstance(payload, dict) else payload
+        ids = (
+            [item.get("id") for item in items if isinstance(item, dict) and item.get("id")]
+            if isinstance(items, list)
+            else []
+        )
+        return {
+            "provider": provider_name,
+            "base_url": base,
+            "api_key_configured": True,
+            "models": ids,
+        }
 
     def _record_metric(
         self,
@@ -251,3 +323,23 @@ class ModelGateway:
                     break
 
         return {"deferred": True, "reason": "all_models_unavailable", "errors": errors}
+
+    async def chat_completion_stream(
+        self,
+        messages: List[Dict[str, Any]],
+        fallback_chain: List[str],
+        tools: Optional[List[Dict[str, Any]]] = None,
+        max_tokens: int = 512,
+    ):
+        """Yield streaming chunks; falls back to non-streaming if provider lacks SSE."""
+        data = await self.chat_completion(messages, fallback_chain, tools=tools, max_tokens=max_tokens)
+        if not data or data.get("deferred"):
+            yield data or {"deferred": True, "reason": "all_models_unavailable", "errors": []}
+            return
+        choice = (data.get("choices") or [{}])[0]
+        content = (choice.get("message") or {}).get("content") or ""
+        # Emit in small chunks to preserve UX even for non-streaming providers.
+        chunk_size = 64
+        for i in range(0, len(content), chunk_size):
+            yield {"delta": content[i:i + chunk_size], "model": data.get("_gateway_model")}
+        yield {"done": True, "model": data.get("_gateway_model"), "usage": data.get("usage")}

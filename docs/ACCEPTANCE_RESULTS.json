@@ -1,0 +1,192 @@
+{
+  "generated_at": "2026-12-28T20:59:46.559842+00:00",
+  "platform": "Windows-10-10.0.19045-SP0",
+  "python": "3.13.12",
+  "summary": {
+    "verified": 19,
+    "blocked": 8,
+    "partial": 3
+  },
+  "results": [
+    {
+      "id": 1,
+      "name": "Founder natural-language objective accepted",
+      "status": "verified",
+      "evidence": "objective=obj_db2f5743526e"
+    },
+    {
+      "id": 2,
+      "name": "Objective decomposition into structured tasks",
+      "status": "verified",
+      "evidence": "tasks=2"
+    },
+    {
+      "id": 3,
+      "name": "Employee receives task",
+      "status": "verified",
+      "evidence": "assigned=emp-03"
+    },
+    {
+      "id": 4,
+      "name": "Appropriate model selected via gateway",
+      "status": "blocked",
+      "evidence": "no provider API keys configured in environment"
+    },
+    {
+      "id": 5,
+      "name": "Browser session created",
+      "status": "verified",
+      "evidence": "session=cu_4e812623ad"
+    },
+    {
+      "id": 6,
+      "name": "Website information retrieved via real Chromium",
+      "status": "verified",
+      "evidence": "title=Start elements=2"
+    },
+    {
+      "id": 7,
+      "name": "Semantic browser interaction verified by resulting state",
+      "status": "verified",
+      "evidence": "title=Verified Landing"
+    },
+    {
+      "id": 8,
+      "name": "Authorized desktop application controlled",
+      "status": "blocked",
+      "evidence": "desktop automation gated behind AIXPHONIC_ENABLE_DESKTOP=1"
+    },
+    {
+      "id": 9,
+      "name": "Screenshot interaction with verified vision model",
+      "status": "blocked",
+      "evidence": "no vision-capable provider key or verified screenshot grounding model configured"
+    },
+    {
+      "id": 10,
+      "name": "Windows UIA enumerates authorized desktop windows",
+      "status": "verified",
+      "evidence": "windows_enumerated=12; full input actions not exercised"
+    },
+    {
+      "id": 11,
+      "name": "Linux worker approved terminal command",
+      "status": "blocked",
+      "evidence": "no Linux worker registered/connected in this workspace"
+    },
+    {
+      "id": 12,
+      "name": "OpenCode verified coding on InstaBox",
+      "status": "blocked",
+      "evidence": "INSTABOX_SSH_USER/HOST not configured"
+    },
+    {
+      "id": 13,
+      "name": "OpenHands isolated engineering task",
+      "status": "blocked",
+      "evidence": "adapter contract only; no Docker/sandbox runtime present locally (docker command missing)"
+    },
+    {
+      "id": 14,
+      "name": "Demonstrated workflow becomes reviewable skill candidate",
+      "status": "verified",
+      "evidence": "steps=2"
+    },
+    {
+      "id": 15,
+      "name": "Skill approved and parameterized for reuse",
+      "status": "verified",
+      "evidence": "input_schema_keys=['input_name']"
+    },
+    {
+      "id": 16,
+      "name": "Employee retrieves persistent company memory",
+      "status": "verified",
+      "evidence": "hits=1 provenance=founder_review"
+    },
+    {
+      "id": 17,
+      "name": "Multiple employees share project tasks",
+      "status": "partial",
+      "evidence": "assigned=['emp-03', 'emp-12', 'emp-17']; tasks recorded, live inter-agent handoff not exercised"
+    },
+    {
+      "id": 18,
+      "name": "Model failure handled without fabricated output",
+      "status": "partial",
+      "evidence": "deferred=True errors=2"
+    },
+    {
+      "id": 19,
+      "name": "Worker disconnect preserves task progress",
+      "status": "verified",
+      "evidence": "reopened_store_tasks=4"
+    },
+    {
+      "id": 20,
+      "name": "Human takeover stops conflicting AI actions",
+      "status": "verified",
+      "evidence": "paused=True reason=session_state_HUMAN_CONTROLLED"
+    },
+    {
+      "id": 21,
+      "name": "Unauthorized / hard-banned actions rejected",
+      "status": "verified",
+      "evidence": "finance.transfer_blocked=True workspace_write_allowed=True"
+    },
+    {
+      "id": 22,
+      "name": "Emergency stop blocks active execution",
+      "status": "verified",
+      "evidence": "reason=emergency_stop_active"
+    },
+    {
+      "id": 23,
+      "name": "Completed business task produces verifiable deliverable",
+      "status": "verified",
+      "evidence": "path=deliverables/seo_audit.md bytes=54"
+    },
+    {
+      "id": 24,
+      "name": "AI CEO reports completed and blocked work accurately",
+      "status": "partial",
+      "evidence": "task statuses persist as queued/completed/deferred/blocked; full executive report cycle not run here"
+    },
+    {
+      "id": 25,
+      "name": "System proposes tested workflow improvement",
+      "status": "verified",
+      "evidence": "candidate=learned_seo_audit_workflow approved_after_test=True"
+    },
+    {
+      "id": 26,
+      "name": "ProRouter SEO improvement independently verified",
+      "status": "blocked",
+      "evidence": "no authorized ProRouter deployment URL, analytics credentials, or GSC access configured here"
+    },
+    {
+      "id": 27,
+      "name": "Approved GitHub workflow completes",
+      "status": "blocked",
+      "evidence": "no GitHub token or repository authorization configured for autonomous publication"
+    },
+    {
+      "id": 28,
+      "name": "Resource limits prevent worker overload",
+      "status": "verified",
+      "evidence": "first=True second=False reason=heavy_slot_capacity_reached"
+    },
+    {
+      "id": 29,
+      "name": "Existing company functionality passes regression tests",
+      "status": "verified",
+      "evidence": "79 passed in 93.75s (0:01:33)"
+    },
+    {
+      "id": 30,
+      "name": "No credentials appear in logs, prompts, or metadata",
+      "status": "verified",
+      "evidence": "metadata_leak=False redacted=[REDACTED] [REDACTED]"
+    }
+  ]
+}
